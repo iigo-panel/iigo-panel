@@ -77,7 +77,7 @@
     <PackageReference Include="SendGrid" Version="9.29.3" />
     <PackageReference Include="Slack.Webhooks" Version="1.1.6" />
     <PackageReference Include="Discord.Net.Webhook" Version="3.20.2" />
-    <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.0" />
+    <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.0.2" />
   </ItemGroup>
 
   <ItemGroup>
