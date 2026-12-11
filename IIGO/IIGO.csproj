@@ -31,7 +31,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="[10.0.15, 10.999.0)" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="[10.0.15, 10.999.0)" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="[10.0.15, 10.999.0)" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="[10.0.15, 10.999.0)">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
