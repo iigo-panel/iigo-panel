@@ -14,13 +14,25 @@
            Compressed="yes">
 
     <!--
-      A newer package removes the installed one, then installs itself. Files the panel creates at run time
-      (the Data folder with the database and keys) are never part of the package, so they stay.
-      Pre-release builds share a file version (1.0.0-beta7 and 1.0.0-beta8 are both 1.0.0.0), so a package
-      may also replace an install with the same version.
+      A newer package installs itself over the installed one, then removes what is left of the old version.
+      The service is never deleted: it is stopped, its files are replaced, and it is started again. Removing it
+      first would fail with error 1923 whenever Windows had only marked the old service for deletion (an open
+      Services console is enough), and a cancelled upgrade would leave nothing installed. In this order the whole
+      upgrade is one transaction, so a failure rolls back to the old version.
+      Files the panel creates at run time (the Data folder with the database and keys) are never part of the
+      package, so they stay. Builds of the same release share a file version, so a package may also replace an
+      install with the same version.
     -->
-    <MajorUpgrade AllowSameVersionUpgrades="yes"
+    <MajorUpgrade Schedule="afterInstallExecute"
+                  AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+
+    <!--
+      Installing over the old version applies file version rules, which skip a DLL whose version has not changed.
+      Every build of a release has the same version, so "a" replaces every file regardless. All of them are the
+      panel's own, in its own folder. appsettings.json is still kept: NeverOverwrite skips its component entirely.
+    -->
+    <Property Id="REINSTALLMODE" Value="amus" />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="IIGO.ico" SourceFile="$(var.PublishDir)wwwroot\favicon.ico" />

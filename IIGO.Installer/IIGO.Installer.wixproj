@@ -22,10 +22,11 @@
     <!--
       ICE61 warns that AllowSameVersionUpgrades lets the same version replace itself. That is wanted: see MajorUpgrade in Package.wxs.
       ICE60 flags published DLLs whose version resource has no language. It does not affect installing or upgrading.
+      ICE40 warns that REINSTALLMODE is set. That is wanted: see the REINSTALLMODE property in Package.wxs.
       ICE43 and ICE57 treat the Start menu shortcut as per-user data. The package is per-machine, so the shortcut goes
       in the all-users Start menu and the program file is the right key path.
     -->
-    <SuppressIces>ICE43;ICE57;ICE60;ICE61</SuppressIces>
+    <SuppressIces>ICE40;ICE43;ICE57;ICE60;ICE61</SuppressIces>
   </PropertyGroup>
 
   <ItemGroup>
