@@ -6,6 +6,7 @@
 @inject IEnumerable<IMessengerService> messengers
 @inject UserManager<ApplicationUser> userManager
 @inject ConfigurationService configService
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewSettings)]
 @rendermode InteractiveServer
 
@@ -115,9 +116,11 @@
         emailService = savedEmailService;
     }
 
-    void SaveEmailService()
+    async Task SaveEmailService()
     {
         configService.SaveSettings(new Dictionary<string, string> { [EmailNotifications.Setting] = emailService });
+        if (savedEmailService != emailService)
+            await Audit.RecordActionAsync("Changed email service", "Settings", $"{savedEmailService} to {emailService}");
         savedEmailService = emailService;
     }
 

@@ -8,6 +8,7 @@
 @inject UserManagementService _userService
 @inject SignInManager<ApplicationUser> _signInManager
 @inject ILogger<AddUser> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Roles = "Administrator")]
 @rendermode InteractiveServer
 
@@ -139,11 +140,13 @@
         if (result.Succeeded)
         {
             logger.LogWarning("{Actor} created user {UserName} with roles [{Roles}]", actor, user.UserName, string.Join(", ", selectedRoles));
+            await Audit.RecordActionAsync("Created user", $"User {user.UserName}", $"Roles [{string.Join(", ", selectedRoles)}]");
             _nav.NavigateTo($"/users/{user.Id}");
         }
         else
         {
             errorMessage = string.Join(", ", result.Errors.Select(e => e.Description));
+            await Audit.RecordActionAsync("Create user", $"User {user.UserName}", errorMessage, succeeded: false);
         }
     }
 

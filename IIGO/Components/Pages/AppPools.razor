@@ -7,6 +7,7 @@
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<AppPools> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewAppPools)]
 @rendermode InteractiveServer
 @implements IDisposable
@@ -160,7 +161,7 @@ else
     }
 
     // Checked again in each handler so only users with EditAppPools can change a pool, whatever the UI shows
-    protected void RecyclePool(string poolName)
+    protected async Task RecyclePool(string poolName)
     {
         if (!canEdit)
             return;
@@ -171,9 +172,10 @@ else
         }
         catch(JSDisconnectedException){}
         IISService.Recycle(poolName);
+        await Audit.RecordActionAsync("Recycled application pool", $"Pool {poolName}");
     }
 
-    protected void StartPool(string poolName)
+    protected async Task StartPool(string poolName)
     {
         if (!canEdit)
             return;
@@ -184,9 +186,10 @@ else
         }
         catch (JSDisconnectedException) { }
         IISService.StartPool(poolName);
+        await Audit.RecordActionAsync("Started application pool", $"Pool {poolName}");
     }
 
-    protected void StopPool(string poolName)
+    protected async Task StopPool(string poolName)
     {
         if (!canEdit)
             return;
@@ -197,6 +200,7 @@ else
         }
         catch (JSDisconnectedException) { }
         IISService.StopPool(poolName);
+        await Audit.RecordActionAsync("Stopped application pool", $"Pool {poolName}");
     }
 
     // Uses a fresh auth state so a user who lost CreateAppPools since the page loaded can't add or delete
@@ -229,6 +233,8 @@ else
         {
             IISService.AddAppPool(name, addForm.ManagedRuntimeVersion, addForm.PipelineMode, addForm.StartImmediately);
             logger.LogInformation("{Actor} added application pool {PoolName}", actor, name);
+            await Audit.RecordActionAsync("Added application pool", $"Pool {name}",
+                $"Runtime {(string.IsNullOrEmpty(addForm.ManagedRuntimeVersion) ? "none" : addForm.ManagedRuntimeVersion)}, {addForm.PipelineMode} pipeline");
 
             await addModal.HideAsync();
             ShowMessage($"{name} added!", "Success", ToastType.Success);
@@ -237,6 +243,7 @@ else
         catch (Exception ex)
         {
             logger.LogError(ex, "Error adding application pool {PoolName}", name);
+            await Audit.RecordFailedActionAsync("Add application pool", $"Pool {name}", ex);
             ModalError = ex.Message.Trim();
         }
     }
@@ -264,11 +271,13 @@ else
         {
             IISService.DeleteAppPool(poolName);
             logger.LogWarning("{Actor} deleted application pool {PoolName}", actor, poolName);
+            await Audit.RecordActionAsync("Deleted application pool", $"Pool {poolName}");
             ShowMessage($"{poolName} deleted!", "Success", ToastType.Success);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error deleting application pool {PoolName}", poolName);
+            await Audit.RecordFailedActionAsync("Delete application pool", $"Pool {poolName}", ex);
             ShowMessage($"Delete failed: {ex.Message.Trim()}", "Error", ToastType.Danger);
         }
 

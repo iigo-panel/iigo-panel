@@ -7,6 +7,7 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject NavigationManager Navigation
 @inject ILogger<TaskDetails> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewScheduledTasks)]
 @attribute [StreamRendering]
 @rendermode InteractiveServer
@@ -45,19 +46,19 @@ else
             {
                 @if (task.State == TaskState.Running)
                 {
-                    <button @onclick="@(() => Act(ScheduledTasks.Stop, $"{task.Name} ended."))" class="btn btn-outline-danger"><i class="bi bi-stop-fill me-1" aria-hidden="true"></i>End</button>
+                    <button @onclick="@(() => Act(ScheduledTasks.Stop, $"{task.Name} ended.", "Ended"))" class="btn btn-outline-danger"><i class="bi bi-stop-fill me-1" aria-hidden="true"></i>End</button>
                 }
                 else
                 {
-                    <button @onclick="@(() => Act(ScheduledTasks.Run, $"{task.Name} started."))" class="btn btn-outline-success" disabled="@(!task.Enabled)"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run</button>
+                    <button @onclick="@(() => Act(ScheduledTasks.Run, $"{task.Name} started.", "Ran"))" class="btn btn-outline-success" disabled="@(!task.Enabled)"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run</button>
                 }
                 @if (task.Enabled)
                 {
-                    <button @onclick="@(() => Act(t => ScheduledTasks.SetEnabled(t, false), $"{task.Name} disabled."))" class="btn btn-outline-secondary"><i class="bi bi-pause-circle me-1" aria-hidden="true"></i>Disable</button>
+                    <button @onclick="@(() => Act(t => ScheduledTasks.SetEnabled(t, false), $"{task.Name} disabled.", "Disabled"))" class="btn btn-outline-secondary"><i class="bi bi-pause-circle me-1" aria-hidden="true"></i>Disable</button>
                 }
                 else
                 {
-                    <button @onclick="@(() => Act(t => ScheduledTasks.SetEnabled(t, true), $"{task.Name} enabled."))" class="btn btn-outline-secondary"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Enable</button>
+                    <button @onclick="@(() => Act(t => ScheduledTasks.SetEnabled(t, true), $"{task.Name} enabled.", "Enabled"))" class="btn btn-outline-secondary"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Enable</button>
                 }
                 @if (notEditableReason == null)
                 {
@@ -266,7 +267,7 @@ else
         Success = success;
     }
 
-    void Act(Action<Microsoft.Win32.TaskScheduler.Task> action, string done)
+    async Task Act(Action<Microsoft.Win32.TaskScheduler.Task> action, string done, string verb)
     {
         if (!canEdit || task == null)
             return;
@@ -275,10 +276,12 @@ else
         {
             action(task);
             SetMessage(done, true);
+            await Audit.RecordActionAsync($"{verb} scheduled task", $"Task {Name}");
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error with scheduled task {Name}", Name);
+            await Audit.RecordActionAsync($"{verb} scheduled task", $"Task {Name}", ex.Message, succeeded: false);
             SetMessage(ex.Message, false);
         }
         Load();
@@ -300,11 +303,13 @@ else
         try
         {
             ScheduledTasks.Delete(task);
+            await Audit.RecordActionAsync("Deleted scheduled task", $"Task {Name}");
             Navigation.NavigateTo("/tasks");
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error deleting scheduled task {Name}", Name);
+            await Audit.RecordFailedActionAsync("Delete scheduled task", $"Task {Name}", ex);
             SetMessage(ex.Message, false);
         }
     }

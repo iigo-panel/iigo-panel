@@ -9,17 +9,39 @@ namespace IIGO.Services
     /// Runs simple-acme (wacs.exe) to request a certificate for an IIS site and keeps its output so pages can show it as it arrives.
     /// One request runs at a time, because simple-acme shares its cache and settings between runs.
     /// </summary>
-    internal sealed partial class CertificateIssuanceService(IServiceScopeFactory scopeFactory, ILogger<CertificateIssuanceService> logger) : IDisposable
+    public sealed partial class CertificateIssuanceService(IServiceScopeFactory scopeFactory, ILogger<CertificateIssuanceService> logger) : IDisposable
     {
         // A request that takes longer than this is stopped
         static readonly TimeSpan Timeout = TimeSpan.FromMinutes(20);
 
+        // Finished requests kept so the API can report on them. Kept in memory only, so a restart clears them.
+        const int MaxRecentRuns = 20;
+
         readonly Lock sync = new();
+        readonly List<IssuanceRun> recent = [];
 
         /// <summary>
         /// The running request, or the last one to finish
         /// </summary>
         public IssuanceRun? Current { get; private set; }
+
+        /// <summary>
+        /// The request with this ID, if it's among the recent ones
+        /// </summary>
+        public IssuanceRun? GetRun(string id)
+        {
+            lock (sync)
+                return recent.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Recent requests, newest first
+        /// </summary>
+        public IReadOnlyList<IssuanceRun> GetRecentRuns()
+        {
+            lock (sync)
+                return [.. Enumerable.Reverse(recent)];
+        }
 
         /// <summary>
         /// Raised on a background thread when a request starts, writes output, or finishes
@@ -124,6 +146,9 @@ namespace IIGO.Services
 
                 run = new IssuanceRun(site.Id, site.Name, selected, commonName, actor, commandLine);
                 Current = run;
+                recent.Add(run);
+                if (recent.Count > MaxRecentRuns)
+                    recent.RemoveRange(0, recent.Count - MaxRecentRuns);
             }
 
             logger.LogInformation("{Actor} requested a certificate for site {SiteId} ({SiteName}) with host names {Hosts}", actor, site.Id, site.Name, string.Join(", ", selected));
@@ -135,15 +160,20 @@ namespace IIGO.Services
         /// <summary>
         /// Stops the running request, if there is one
         /// </summary>
-        public void Cancel(string actor)
+        public void Cancel(string actor) => Cancel(Current, actor);
+
+        /// <summary>
+        /// Stops <paramref name="run"/> if it's still running. Returns false if it had already finished.
+        /// </summary>
+        public bool Cancel(IssuanceRun? run, string actor)
         {
-            var run = Current;
             if (run?.IsRunning != true)
-                return;
+                return false;
 
             logger.LogInformation("{Actor} cancelled the certificate request for site {SiteId}", actor, run.SiteId);
             run.Append($"Cancelled by {actor}.", true);
             run.Cancellation.Cancel();
+            return true;
         }
 
         async Task RunAsync(IssuanceRun run, ProcessStartInfo startInfo)
@@ -246,7 +276,11 @@ namespace IIGO.Services
 
         readonly Lock sync = new();
         readonly List<OutputLine> lines = [];
+        // Lines written since the start, including any dropped from the buffer
+        int totalLines;
 
+        // Lets API callers check on the request later
+        public string Id { get; } = Guid.NewGuid().ToString("N");
         public long SiteId { get; } = siteId;
         public string SiteName { get; } = siteName;
         public IReadOnlyList<string> Hosts { get; } = hosts;
@@ -267,10 +301,25 @@ namespace IIGO.Services
                 return [.. lines];
         }
 
+        /// <summary>
+        /// Lines from line number <paramref name="since"/> on (counting from 0 since the start), the number of the
+        /// first one returned, and the total written so far. Pass the total back as since to get only new lines.
+        /// </summary>
+        public (OutputLine[] Lines, int FirstLine, int TotalLines) GetLines(int since)
+        {
+            lock (sync)
+            {
+                var firstKept = totalLines - lines.Count;
+                var skip = Math.Clamp(since - firstKept, 0, lines.Count);
+                return ([.. lines.Skip(skip)], firstKept + skip, totalLines);
+            }
+        }
+
         internal void Append(string text, bool isError)
         {
             lock (sync)
             {
+                totalLines++;
                 lines.Add(new OutputLine(text, isError));
                 if (lines.Count > MaxLines)
                     lines.RemoveRange(0, lines.Count - MaxLines);

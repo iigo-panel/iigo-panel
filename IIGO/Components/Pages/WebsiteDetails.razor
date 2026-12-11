@@ -9,6 +9,7 @@
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<WebsiteDetails> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewWebsites)]
 @attribute [StreamRendering]
 @rendermode InteractiveServer
@@ -698,29 +699,34 @@ else
 	}
 
 	// Checked again in each handler so only administrators can change the site's state, whatever the UI shows
-	protected void RestartSite()
+	protected async Task RestartSite()
 	{
 		if (!isAdmin)
 			return;
 		logger.LogInformation("{Actor} restarted site {SiteId}", actor, SiteId);
+		await Audit.RecordActionAsync("Restarted site", SiteTarget);
 		IISService.RestartSite(SiteId);
 	}
 
-	protected void StartSite()
+	protected async Task StartSite()
 	{
 		if (!isAdmin)
 			return;
 		logger.LogInformation("{Actor} started site {SiteId}", actor, SiteId);
+		await Audit.RecordActionAsync("Started site", SiteTarget);
 		IISService.StartSite(SiteId);
 	}
 
-	protected void StopSite()
+	protected async Task StopSite()
 	{
 		if (!isAdmin)
 			return;
 		logger.LogInformation("{Actor} stopped site {SiteId}", actor, SiteId);
+		await Audit.RecordActionAsync("Stopped site", SiteTarget);
 		IISService.StopSite(SiteId);
 	}
+
+	string SiteTarget => $"Site {site?.Name} ({SiteId})";
 
 	protected async Task EditSitePath()
 	{
@@ -743,12 +749,15 @@ else
 		{
 			var credentials = sitePathForm.Credentials;
 			IISService.UpdateSitePath(SiteId, sitePathForm.PhysicalPath.Trim(), credentials.SpecificUser ? credentials.UserName.Trim() : null, credentials.SpecificUser ? credentials.Password : null);
+			await Audit.RecordActionAsync("Changed site physical path", SiteTarget,
+				sitePathForm.PhysicalPath.Trim() + (credentials.SpecificUser ? $", connect as {credentials.UserName.Trim()}" : ""));
 			await sitePathModal.HideAsync();
 			ShowMessage("Physical path saved.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error updating physical path for site {SiteId}", SiteId);
+			await Audit.RecordFailedActionAsync("Change site physical path", SiteTarget, ex);
 			ModalError = ex.Message;
 			Load();
 		}
@@ -821,12 +830,16 @@ else
 			else
 				IISService.UpdateBinding(SiteId, editingBinding.Value.Protocol, editingBinding.Value.BindingInformation, bindingForm.Protocol, bindingForm.BindingInformation, thumbprint, store, bindingForm.RequireSni);
 
+			await Audit.RecordActionAsync(editingBinding == null ? "Added binding" : "Changed binding", SiteTarget,
+				(editingBinding == null ? "" : $"{editingBinding.Value.Protocol} {editingBinding.Value.BindingInformation} to ") +
+				$"{bindingForm.Protocol} {bindingForm.BindingInformation}" + (thumbprint != null ? $", certificate {thumbprint}" : ""));
 			await bindingModal.HideAsync();
 			ShowMessage($"Binding {bindingForm.Protocol} {bindingForm.BindingInformation} saved.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error saving binding {BindingInformation} for site {SiteId}", bindingForm.BindingInformation, SiteId);
+			await Audit.RecordFailedActionAsync(editingBinding == null ? "Add binding" : "Change binding", SiteTarget, ex);
 			ModalError = ex.Message;
 			Load();
 		}
@@ -848,11 +861,13 @@ else
 		try
 		{
 			IISService.DeleteBinding(SiteId, protocol, bindingInformation);
+			await Audit.RecordActionAsync("Deleted binding", SiteTarget, $"{protocol} {bindingInformation}");
 			ShowMessage($"Binding {protocol} {bindingInformation} deleted.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error deleting binding {BindingInformation} for site {SiteId}", bindingInformation, SiteId);
+			await Audit.RecordFailedActionAsync("Delete binding", SiteTarget, ex);
 			ShowMessage($"Delete binding failure: {ex.Message}", false);
 		}
 	}
@@ -902,12 +917,15 @@ else
 			else
 				IISService.UpdateApplication(SiteId, editingApplicationPath, applicationForm.PhysicalPath.Trim(), applicationForm.ApplicationPool, userName, password, applicationForm.PreloadEnabled);
 
+			await Audit.RecordActionAsync(editingApplicationPath == null ? "Added application" : "Changed application", SiteTarget,
+				$"{editingApplicationPath ?? "/" + applicationForm.Alias.Trim().Trim('/')}: {applicationForm.PhysicalPath.Trim()}, pool {applicationForm.ApplicationPool}");
 			await applicationModal.HideAsync();
 			ShowMessage($"Application {editingApplicationPath ?? "/" + applicationForm.Alias.Trim().Trim('/')} saved.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error saving application {Alias} for site {SiteId}", applicationForm.Alias, SiteId);
+			await Audit.RecordFailedActionAsync(editingApplicationPath == null ? "Add application" : "Change application", SiteTarget, ex);
 			ModalError = ex.Message;
 			Load();
 		}
@@ -929,11 +947,13 @@ else
 		try
 		{
 			IISService.DeleteApplication(SiteId, path);
+			await Audit.RecordActionAsync("Deleted application", SiteTarget, path);
 			ShowMessage($"Application {path} deleted.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error deleting application {Path} for site {SiteId}", path, SiteId);
+			await Audit.RecordFailedActionAsync("Delete application", SiteTarget, ex);
 			ShowMessage($"Delete application failure: {ex.Message}", false);
 		}
 	}
@@ -1032,12 +1052,14 @@ else
 		{
 			IISService.UpdateSite(SiteId, settingsForm.Apply);
 			logger.LogInformation("{Actor} changed {Settings} settings on site {SiteId}", actor, title, SiteId);
+			await Audit.RecordActionAsync($"Changed {title} settings", SiteTarget);
 			await settingsModal.HideAsync();
 			ShowMessage($"{title} settings saved.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error saving {Settings} settings for site {SiteId}", title, SiteId);
+			await Audit.RecordFailedActionAsync($"Change {title} settings", SiteTarget, ex);
 			ModalError = ex.Message.Trim();
 		}
 	}
@@ -1085,12 +1107,15 @@ else
 
 			var shown = "/" + path.Trim().Replace('\\', '/').Trim('/');
 			logger.LogInformation("{Actor} {Change} virtual directory {Path} on site {SiteId}", actor, editingVirtualDirectoryPath == null ? "added" : "changed", shown, SiteId);
+			await Audit.RecordActionAsync(editingVirtualDirectoryPath == null ? "Added virtual directory" : "Changed virtual directory", SiteTarget,
+				$"{shown}: {virtualDirectoryForm.PhysicalPath.Trim()}");
 			await virtualDirectoryModal.HideAsync();
 			ShowMessage($"Virtual directory {shown} saved.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error saving virtual directory {Path} for site {SiteId}", path, SiteId);
+			await Audit.RecordFailedActionAsync(editingVirtualDirectoryPath == null ? "Add virtual directory" : "Change virtual directory", SiteTarget, ex);
 			ModalError = ex.Message;
 			Load();
 		}
@@ -1113,11 +1138,13 @@ else
 		{
 			IISService.DeleteVirtualDirectory(SiteId, path);
 			logger.LogInformation("{Actor} deleted virtual directory {Path} on site {SiteId}", actor, path, SiteId);
+			await Audit.RecordActionAsync("Deleted virtual directory", SiteTarget, path);
 			ShowMessage($"Virtual directory {path} deleted.", true);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error deleting virtual directory {Path} for site {SiteId}", path, SiteId);
+			await Audit.RecordFailedActionAsync("Delete virtual directory", SiteTarget, ex);
 			ShowMessage($"Delete virtual directory failure: {ex.Message}", false);
 		}
 	}

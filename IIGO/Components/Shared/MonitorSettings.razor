@@ -4,6 +4,7 @@
 @inject ConfigurationService configService
 @inject IEnumerable<IMessengerService> messengers
 @inject SecretProtector secrets
+@inject AuditLogService Audit
 
 <SectionCard Title="@Title" Subtitle="@Subtitle" Actions="@Actions">
         @HeaderContent
@@ -214,6 +215,14 @@
         configService.SaveSettings(toSave);
         if (NotificationFeature != null)
             configService.SetNotificationServices(NotificationFeature, selectedServices);
+
+        // Secret values are never written to the audit log, only that they changed
+        var audited = Settings
+            .Where(x => x.Type != MonitorSettingType.Secret || toSave.ContainsKey(x.Name))
+            .Select(x => x.Type == MonitorSettingType.Secret ? $"{x.Name}=(changed)" : $"{x.Name}={toSave[x.Name]}");
+        if (NotificationFeature != null)
+            audited = audited.Append($"Notifications={string.Join(", ", selectedServices.Order())}");
+        await Audit.RecordActionAsync($"Changed {Title} settings", "Settings", string.Join("; ", audited));
 
         foreach (var setting in Settings.Where(x => x.Type == MonitorSettingType.Secret && values[x.Name]?.Trim().Length > 0))
         {

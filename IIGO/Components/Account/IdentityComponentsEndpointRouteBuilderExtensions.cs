@@ -63,8 +63,11 @@ namespace Microsoft.AspNetCore.Routing
             accountGroup.MapPost("/Logout", async (
                 ClaimsPrincipal user,
                 SignInManager<ApplicationUser> signInManager,
+                [FromServices] IIGO.Services.AuditLogService audit,
                 [FromForm] string returnUrl) =>
             {
+                if (user.Identity?.IsAuthenticated == true)
+                    await audit.RecordSignInAsync("Signed out", user.Identity.Name, succeeded: true);
                 await signInManager.SignOutAsync();
                 return TypedResults.LocalRedirect($"~/{returnUrl}");
             }).AllowAnonymous();

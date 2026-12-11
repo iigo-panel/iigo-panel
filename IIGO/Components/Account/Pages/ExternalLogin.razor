@@ -12,6 +12,7 @@
 @inject IEnumerable<IExternalLoginHandler> Handlers
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<ExternalLogin> Logger
+@inject AuditLogService Audit
 
 @*
     Where an external provider returns after signing someone in. Results are shown here rather than after a redirect:
@@ -73,6 +74,8 @@ else if (errorMessage != null)
             if (handler == null)
             {
                 Logger.LogWarning("Refused a {Provider} sign-in: no user is linked to account {ProviderKey}", info.LoginProvider, info.ProviderKey);
+                await Audit.RecordSignInAsync("Sign-in failed", info.Principal.Identity?.Name ?? info.ProviderKey, succeeded: false,
+                    $"{providerName}: no panel account is linked to account {info.ProviderKey}");
                 await FailAsync($"No panel account is linked to this {providerName} account. Ask an administrator for access.");
                 return;
             }
@@ -88,6 +91,7 @@ else if (errorMessage != null)
             if (refusal != null)
             {
                 Logger.LogWarning("Refused a {Provider} sign-in for {UserName}: {Reason}", info.LoginProvider, user.UserName, refusal);
+                await Audit.RecordSignInAsync("Sign-in failed", user.UserName, succeeded: false, $"{providerName}: {refusal}");
                 await FailAsync(refusal);
                 return;
             }
@@ -99,18 +103,23 @@ else if (errorMessage != null)
         if (result.Succeeded)
         {
             Logger.LogInformation("{UserName} signed in through {Provider}", user.UserName, info.LoginProvider);
+            await Audit.RecordSignInAsync("Signed in", user.UserName, succeeded: true, providerName);
             continueUrl = LocalUrl(ReturnUrl);
         }
         else if (result.RequiresTwoFactor)
         {
+            await Audit.RecordSignInAsync("External sign-in accepted", user.UserName, succeeded: true, $"{providerName}, waiting for two-factor code");
             RedirectManager.RedirectTo("Account/LoginWith2fa", new() { ["ReturnUrl"] = ReturnUrl, ["RememberMe"] = false });
         }
         else if (result.IsLockedOut)
         {
+            await Audit.RecordSignInAsync("Sign-in failed", user.UserName, succeeded: false, $"{providerName}: account locked out");
             RedirectManager.RedirectTo("Account/Lockout");
         }
         else
         {
+            await Audit.RecordSignInAsync("Sign-in failed", user.UserName, succeeded: false,
+                $"{providerName}: {(result.IsNotAllowed ? "account not allowed to sign in" : "sign-in did not succeed")}");
             await FailAsync(result.IsNotAllowed
                 ? "This account isn't allowed to sign in. Its email address may not be confirmed."
                 : "The sign-in did not succeed.");
@@ -124,6 +133,8 @@ else if (errorMessage != null)
         if (resolution.User == null)
         {
             Logger.LogWarning("Refused a {Provider} sign-in for account {ProviderKey}: {Reason}", info.LoginProvider, info.ProviderKey, resolution.Error);
+            await Audit.RecordSignInAsync("Sign-in failed", info.Principal.Identity?.Name ?? info.ProviderKey, succeeded: false,
+                $"{providerName}: {resolution.Error ?? "no panel account is linked to this account"}");
             await FailAsync(resolution.Error ?? $"No panel account is linked to this {providerName} account.");
             return null;
         }
@@ -138,6 +149,8 @@ else if (errorMessage != null)
                 return null;
             }
             Logger.LogWarning("Created user {UserName} with roles [{Roles}] for a {Provider} sign-in", user.UserName, string.Join(", ", resolution.Roles), info.LoginProvider);
+            await Audit.RecordSignInAsync("Created user from external sign-in", user.UserName, succeeded: true,
+                $"{providerName}, roles: {string.Join(", ", resolution.Roles)}");
         }
 
         var linked = await UserManager.AddLoginAsync(user, info);
@@ -147,6 +160,7 @@ else if (errorMessage != null)
             return null;
         }
         Logger.LogWarning("Linked {Provider} account {ProviderKey} to user {UserName}", info.LoginProvider, info.ProviderKey, user.UserName);
+        await Audit.RecordSignInAsync("Linked external account", user.UserName, succeeded: true, $"{providerName} account {info.ProviderKey}");
         return user;
     }
 

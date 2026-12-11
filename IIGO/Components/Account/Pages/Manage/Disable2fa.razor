@@ -9,6 +9,7 @@
 @inject IdentityRedirectManager RedirectManager
 @inject IIGO.Services.ConfigurationService ConfigService
 @inject ILogger<Disable2fa> Logger
+@inject IIGO.Services.AuditLogService Audit
 
 <PageTitle>Disable two-factor authentication (2FA)</PageTitle>
 
@@ -72,6 +73,7 @@
 
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has disabled 2fa.", userId);
+        await Audit.RecordAsync(IIGO.Data.AuditCategory.Account, "Disabled two-factor authentication", details: null, succeeded: true);
         RedirectManager.RedirectToWithStatus(
             "Account/Manage/TwoFactorAuthentication",
             "2fa has been disabled. You can reenable 2fa when you setup an authenticator app",

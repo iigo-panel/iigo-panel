@@ -8,6 +8,7 @@
 @inject NavigationManager NavigationManager
 @inject IISService IISService
 @inject ILogger<AddWebsite> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Roles = "Administrator")]
 @rendermode InteractiveServer
 
@@ -97,7 +98,7 @@
 
     protected override void OnInitialized() => NewWebsite ??= new NewWebsiteModel();
 
-    protected void SubmitWebsite()
+    protected async Task SubmitWebsite()
     {
         if (NewWebsite == null)
         {
@@ -109,11 +110,14 @@
         try
         {
             IISService.AddWebsite(NewWebsite.Name, NewWebsite.ApplicationPool, NewWebsite.PhysicalPath, $"{NewWebsite.IPAddress}:{NewWebsite.Port}:{NewWebsite.Hostname}", NewWebsite.Scheme);
+            await Audit.RecordActionAsync("Created site", $"Site {NewWebsite.Name}",
+                $"{NewWebsite.Scheme} {NewWebsite.IPAddress}:{NewWebsite.Port}:{NewWebsite.Hostname}, {NewWebsite.PhysicalPath}, pool {NewWebsite.ApplicationPool}");
             NavigationManager.NavigateTo("/websites");
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error creating website {Name}", NewWebsite.Name);
+            await Audit.RecordFailedActionAsync("Create site", $"Site {NewWebsite.Name}", ex);
             LastMessage = $"Add website failure: {ex.Message}";
             Success = false;
         }
