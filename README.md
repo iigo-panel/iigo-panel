@@ -15,7 +15,7 @@ Run `IIGO Panel.msi` as an administrator. It installs the panel to `C:\Program F
 
 The last page of the installer offers to open IIGO Panel Configuration so you can set the HTTPS endpoint (see [HTTPS](#https)). The box is ticked for new installs and unticked for upgrades.
 
-To upgrade, run the newer `IIGO Panel.msi`. It stops the service, replaces the program files in the same folder, and starts the service again. These are kept:
+To upgrade, run the newer `IIGO Panel.msi`. It stops the service, replaces the program files in the same folder, and starts the service again. The service itself is never removed. If the upgrade fails or is cancelled, the previous version is put back. These are kept:
 
 * The `Data` folder (database and encryption keys).
 * `appsettings.json`, including your HTTPS endpoint. A new version never overwrites it, so add any new settings by hand.
