@@ -1,0 +1,179 @@
+@page "/auditlog"
+@using IIGO.Data
+@using IIGO.Services
+@inject AuditLogService Audit
+@attribute [Authorize(Roles = "Administrator")]
+@rendermode InteractiveServer
+
+<PageTitle>Audit Log</PageTitle>
+
+<PageHeader Title="Audit Log" Subtitle="Sign-ins, changes made in the panel, and API calls that change something. Entries are kept for one year.">
+    <Actions>
+        <button @onclick="Search" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh</button>
+    </Actions>
+</PageHeader>
+
+<SectionCard Flush="true">
+    <form class="d-flex flex-wrap align-items-end gap-2 p-3 border-bottom" @onsubmit="Search" @onsubmit:preventDefault>
+        <div>
+            <label for="auditSearch" class="form-label small mb-1">Search</label>
+            <div class="input-group mw-input">
+                <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                <input id="auditSearch" type="search" class="form-control" placeholder="User, key, action, target, IP" @bind="search" />
+            </div>
+        </div>
+        <div>
+            <label for="auditCategory" class="form-label small mb-1">Type</label>
+            <select id="auditCategory" class="form-select" @bind="category">
+                <option value="">All</option>
+                <option value="@AuditCategory.SignIn">Sign-ins</option>
+                <option value="@AuditCategory.Account">Own account</option>
+                <option value="@AuditCategory.Action">Panel actions</option>
+                <option value="@AuditCategory.Api">API</option>
+            </select>
+        </div>
+        <div>
+            <label for="auditResult" class="form-label small mb-1">Result</label>
+            <select id="auditResult" class="form-select" @bind="result">
+                <option value="">All</option>
+                <option value="ok">Succeeded</option>
+                <option value="failed">Failed</option>
+            </select>
+        </div>
+        <div>
+            <label for="auditFrom" class="form-label small mb-1">From</label>
+            <input id="auditFrom" type="date" class="form-control" @bind="from" />
+        </div>
+        <div>
+            <label for="auditTo" class="form-label small mb-1">To</label>
+            <input id="auditTo" type="date" class="form-control" @bind="to" />
+        </div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        @if (HasFilter)
+        {
+            <button type="button" class="btn btn-outline-secondary" @onclick="Clear">Clear</button>
+        }
+    </form>
+
+    @if (entries == null)
+    {
+        <LoadingState />
+    }
+    else if (entries.Count == 0)
+    {
+        <EmptyState Icon="bi-journal-text" Title="No entries" Message="@(HasFilter ? "Nothing matches these filters." : "Nothing has been recorded yet.")" />
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table table-hover align-middle iigo-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Who</th>
+                        <th>IP address</th>
+                        <th>Action</th>
+                        <th>Target</th>
+                        <th>Details</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in entries)
+                    {
+                        <tr>
+                            <td class="text-nowrap" title="@entry.Timestamp.ToString("u")">@entry.Timestamp.ToLocalTime().ToString("g")</td>
+                            <td class="text-nowrap">
+                                @if (entry.ActorType == AuditActorType.ApiKey)
+                                {
+                                    <i class="bi bi-key me-1" aria-hidden="true" title="API key"></i><span class="visually-hidden">API key </span>
+                                }
+                                else if (entry.ActorType == AuditActorType.User)
+                                {
+                                    <i class="bi bi-person me-1" aria-hidden="true" title="User"></i>
+                                }
+                                @entry.Actor
+                            </td>
+                            <td class="text-nowrap font-monospace small">@entry.IpAddress</td>
+                            <td>
+                                <span class="badge text-secondary-emphasis bg-secondary-subtle border border-secondary-subtle me-1">@CategoryText(entry.Category)</span>
+                                <span class="text-nowrap">@entry.Action</span>
+                            </td>
+                            <td class="audit-wide">@entry.Target</td>
+                            <td class="audit-wide small text-body-secondary">@entry.Details</td>
+                            <td><StatusBadge Status="@(entry.Succeeded ? "Succeeded" : "Failed")" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 p-3 border-top">
+            <span class="text-body-secondary small me-auto">@(skip + 1)–@(skip + entries.Count) of @total</span>
+            <button class="btn btn-sm btn-outline-secondary" disabled="@(skip == 0)" @onclick="Newer"><i class="bi bi-chevron-left me-1" aria-hidden="true"></i>Newer</button>
+            <button class="btn btn-sm btn-outline-secondary" disabled="@(skip + entries.Count >= total)" @onclick="Older">Older<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i></button>
+        </div>
+    }
+</SectionCard>
+
+@code {
+    const int PageSize = 50;
+
+    List<AuditLogEntry>? entries;
+    int total;
+    int skip;
+
+    string search = "";
+    string category = "";
+    string result = "";
+    DateOnly? from;
+    DateOnly? to;
+
+    bool HasFilter => search.Length > 0 || category.Length > 0 || result.Length > 0 || from != null || to != null;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    async Task Search()
+    {
+        skip = 0;
+        await Load();
+    }
+
+    async Task Clear()
+    {
+        search = category = result = "";
+        from = to = null;
+        await Search();
+    }
+
+    async Task Newer()
+    {
+        skip = Math.Max(0, skip - PageSize);
+        await Load();
+    }
+
+    async Task Older()
+    {
+        skip += PageSize;
+        await Load();
+    }
+
+    async Task Load()
+    {
+        // Dates are picked in the server's time, the same time the table shows; "To" includes that whole day
+        var filter = new AuditLogFilter(
+            FromUtc: from?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime(),
+            ToUtc: to?.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime(),
+            Category: Enum.TryParse<AuditCategory>(category, out var parsed) ? parsed : null,
+            Succeeded: result switch { "ok" => true, "failed" => false, _ => null },
+            Search: search);
+        (entries, total) = await Audit.SearchAsync(filter, skip, PageSize);
+    }
+
+    static string CategoryText(AuditCategory category) => category switch
+    {
+        AuditCategory.SignIn => "Sign-in",
+        AuditCategory.Account => "Account",
+        AuditCategory.Api => "API",
+        _ => "Panel"
+    };
+}

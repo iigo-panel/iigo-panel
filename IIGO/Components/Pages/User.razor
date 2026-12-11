@@ -7,6 +7,7 @@
 @inject RoleManager<IdentityRole> _roleManager
 @inject UserManagementService _userService
 @inject ILogger<User> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Roles = "Administrator")]
 @rendermode InteractiveServer
 
@@ -215,6 +216,7 @@ else
         if (result.Succeeded)
         {
             logger.LogWarning("{Actor} removed the {Provider} sign-in {ProviderKey} from {UserName}", actor, login.LoginProvider, login.ProviderKey, user.UserName);
+            await Audit.RecordActionAsync("Removed external sign-in", $"User {user.UserName}", $"{name} account {login.ProviderKey}");
             logins = await _userManager.GetLoginsAsync(user);
         }
         ShowResult(result, $"{name} sign-in removed.");
@@ -242,6 +244,13 @@ else
                 logger.LogWarning("{Actor} changed roles of {UserName} from [{OldRoles}] to [{NewRoles}]", actor, user.UserName, string.Join(", ", previousRoles), string.Join(", ", selectedRoles));
         }
 
+        var rolesChanged = !previousRoles.ToHashSet().SetEquals(selectedRoles);
+        await Audit.RecordActionAsync(result.Succeeded ? "Changed user" : "Change user", $"User {user.UserName}",
+            result.Succeeded
+                ? $"Email {Details.Email}" + (rolesChanged ? $"; roles [{string.Join(", ", previousRoles)}] to [{string.Join(", ", selectedRoles)}]" : "")
+                : string.Join(", ", result.Errors.Select(e => e.Description)),
+            result.Succeeded);
+
         // Reload so the form reflects what was actually saved
         selectedRoles = new HashSet<string>(await _userManager.GetRolesAsync(user));
         ShowResult(result, "User saved.");
@@ -261,6 +270,8 @@ else
             var result = await _userService.DisableMfaAsync(user);
             if (result.Succeeded)
                 logger.LogWarning("{Actor} disabled MFA for {UserName}", actor, user.UserName);
+            await Audit.RecordActionAsync(result.Succeeded ? "Disabled MFA" : "Disable MFA", $"User {user.UserName}",
+                result.Succeeded ? null : string.Join(", ", result.Errors.Select(e => e.Description)), result.Succeeded);
             ShowResult(result, "MFA disabled.");
         }
     }
@@ -277,6 +288,8 @@ else
             Password = new ResetPasswordModel();
             hasPassword = true;
         }
+        await Audit.RecordActionAsync(result.Succeeded ? "Reset password" : "Reset password failed", $"User {user.UserName}",
+            result.Succeeded ? null : string.Join(", ", result.Errors.Select(e => e.Description)), result.Succeeded);
         ShowResult(result, "Password reset.");
     }
 

@@ -5,6 +5,7 @@
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<Firewall> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewFirewallRules)]
 @attribute [StreamRendering]
 @rendermode InteractiveServer
@@ -270,12 +271,15 @@ else
             else
                 FirewallService.UpdateRule(editingRule.EditableRule!, ruleForm);
 
+            await Audit.RecordActionAsync(editingRule == null ? "Added firewall rule" : "Changed firewall rule", $"Firewall rule {ruleForm.Name.Trim()}",
+                $"{ruleForm.Direction}, {ruleForm.Action}, {(ruleForm.Enabled ? "enabled" : "disabled")}");
             await ruleModal.HideAsync();
             ShowMessage($"{ruleForm.Name.Trim()} saved.", "Success", ToastType.Success);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error saving firewall rule {Name}", ruleForm.Name);
+            await Audit.RecordFailedActionAsync(editingRule == null ? "Add firewall rule" : "Change firewall rule", $"Firewall rule {ruleForm.Name.Trim()}", ex);
             ModalError = ex.Message;
         }
         rules = FirewallService.GetRules();
@@ -297,11 +301,13 @@ else
         try
         {
             FirewallService.DeleteRule(rule.EditableRule!);
+            await Audit.RecordActionAsync("Deleted firewall rule", $"Firewall rule {rule.Name}", $"{rule.Direction}, {rule.Action}");
             ShowMessage($"{rule.Name} deleted.", "Success", ToastType.Success);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error deleting firewall rule {Name}", rule.Name);
+            await Audit.RecordFailedActionAsync("Delete firewall rule", $"Firewall rule {rule.Name}", ex);
             ShowMessage($"Delete rule failure: {ex.Message}", "Error", ToastType.Danger);
         }
         rules = FirewallService.GetRules();

@@ -513,6 +513,12 @@ html[data-bs-theme=dark] .theme-icon-dark {
         border-bottom-width: 0;
     }
 
+/* Audit log: free text that should wrap at words, not squeeze to a letter or two */
+.audit-wide {
+    min-width: 14rem;
+    overflow-wrap: anywhere;
+}
+
 /* Long lists: scroll inside the card so the header can stick */
 .table-scroll {
     max-height: calc(100vh - 16rem);

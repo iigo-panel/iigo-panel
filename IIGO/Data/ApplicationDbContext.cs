@@ -16,6 +16,7 @@ namespace IIGO.Data
         public DbSet<ApiKey> ApiKey { get; set; }
         public DbSet<WindowsUpdateCheck> WindowsUpdateCheck { get; set; }
         public DbSet<WindowsUpdate> WindowsUpdate { get; set; }
+        public DbSet<AuditLogEntry> AuditLog { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -83,6 +84,13 @@ namespace IIGO.Data
                 .WithOne()
                 .HasForeignKey(e => e.WindowsUpdateCheckId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<AuditLogEntry>(b =>
+            {
+                b.Property(e => e.Category).HasConversion<string>();
+                b.Property(e => e.ActorType).HasConversion<string>();
+                b.HasIndex(e => e.Timestamp);
+            });
         }
     }
 }

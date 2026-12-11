@@ -5,6 +5,7 @@
 @inject ApiKeyService apiKeyService
 @inject IJSRuntime JsRuntime
 @inject ILogger<ApiKeys> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewApiKeys)]
 @rendermode InteractiveServer
 
@@ -187,6 +188,8 @@ else
         newKey = await apiKeyService.CreateKeyAsync(NewKey.Name.Trim(), expiresAt, scopes, userName);
         logger.LogWarning("{Actor} created API key {KeyName} (expires {ExpiresAt}) with permissions: {Scopes}",
             userName, NewKey.Name.Trim(), expiresAt?.ToString("u") ?? "never", ApiScopes.Describe(scopes));
+        await Audit.RecordActionAsync("Created API key", $"API key {NewKey.Name.Trim()}",
+            $"Expires {expiresAt?.ToString("u") ?? "never"}; permissions: {ApiScopes.Describe(scopes)}");
         ShowMessage($"{NewKey.Name.Trim()} created!", "Success", ToastType.Success);
         NewKey = new();
         keys = await apiKeyService.GetKeysAsync();
@@ -212,6 +215,7 @@ else
 
         await apiKeyService.SetEnabledAsync(key.Id, enabled);
         logger.LogWarning("{Actor} {Action} API key {KeyName}", userName, enabled ? "enabled" : "disabled", key.Name);
+        await Audit.RecordActionAsync(enabled ? "Enabled API key" : "Disabled API key", $"API key {key.Name}");
         ShowMessage($"{key.Name} {(enabled ? "enabled" : "disabled")}!", "Success", ToastType.Success);
         keys = await apiKeyService.GetKeysAsync();
     }
@@ -243,6 +247,7 @@ else
         await apiKeyService.SetScopesAsync(editingKey.Id, scopes);
         logger.LogWarning("{Actor} changed the permissions of API key {KeyName} from {Before} to {After}",
             userName, editingKey.Name, before, ApiScopes.Describe(scopes));
+        await Audit.RecordActionAsync("Changed API key permissions", $"API key {editingKey.Name}", $"{before} to {ApiScopes.Describe(scopes)}");
         ShowMessage($"{editingKey.Name} permissions saved!", "Success", ToastType.Success);
         await scopesModal.HideAsync();
         editingKey = null;
@@ -263,6 +268,7 @@ else
         {
             await apiKeyService.DeleteKeyAsync(key.Id);
             logger.LogWarning("{Actor} deleted API key {KeyName}", userName, key.Name);
+            await Audit.RecordActionAsync("Deleted API key", $"API key {key.Name}");
             ShowMessage($"{key.Name} deleted!", "Success", ToastType.Success);
             keys = await apiKeyService.GetKeysAsync();
         }

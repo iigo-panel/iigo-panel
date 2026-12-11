@@ -6,6 +6,7 @@
 @inject UserManager<ApplicationUser> _userManager
 @inject UserManagementService _userService
 @inject ILogger<Users> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Roles = "Administrator")]
 @rendermode InteractiveServer
 
@@ -118,10 +119,12 @@ else
                 if (result.Succeeded)
                 {
                     logger.LogWarning("{Actor} deleted user {UserName}", actor, u.UserName);
+                    await Audit.RecordActionAsync("Deleted user", $"User {u.UserName}");
                 }
                 else
                 {
                     errorMessage = string.Join(", ", result.Errors.Select(e => e.Description));
+                    await Audit.RecordActionAsync("Delete user", $"User {u.UserName}", errorMessage, succeeded: false);
                 }
                 await LoadUsers();
             }

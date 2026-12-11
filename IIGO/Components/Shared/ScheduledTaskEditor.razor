@@ -6,6 +6,7 @@
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IAuthorizationService AuthorizationService
 @inject ILogger<ScheduledTaskEditor> logger
+@inject AuditLogService Audit
 
 <Modal @ref="modal" Title="@(originalName == null ? "Add Scheduled Task" : $"Edit {originalName}")" Size="ModalSize.ExtraLarge" IsScrollable="true">
     <BodyTemplate>
@@ -368,6 +369,8 @@
             if (!(await AuthorizationService.AuthorizeAsync(authState.User, Feature.EditScheduledTasks)).Succeeded)
                 throw new UnauthorizedAccessException("You don't have permission to change scheduled tasks.");
             var saved = ScheduledTasks.Save(model, originalName, authState.User.Identity?.Name ?? "IIGO Panel");
+            await Audit.RecordActionAsync(originalName == null ? "Created scheduled task" : "Changed scheduled task", $"Task {saved.Name}",
+                originalName != null && !string.Equals(originalName, saved.Name, StringComparison.OrdinalIgnoreCase) ? $"Renamed from {originalName}" : null);
             model.Password = "";
             await modal.HideAsync();
             await OnSaved.InvokeAsync(saved);
@@ -375,6 +378,7 @@
         catch (Exception ex)
         {
             logger.LogError(ex, "Error saving scheduled task {Name}", model.Name);
+            await Audit.RecordFailedActionAsync(originalName == null ? "Create scheduled task" : "Change scheduled task", $"Task {model.Name}", ex);
             error = ex.Message;
         }
         finally

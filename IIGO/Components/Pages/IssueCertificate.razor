@@ -5,6 +5,7 @@
 @inject IISService IISService
 @inject ConfigurationService configService
 @inject CertificateIssuanceService issuance
+@inject AuditLogService Audit
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IAuthorizationService AuthorizationService
 @attribute [Authorize(Policy = Feature.EditWebsites)]
@@ -269,17 +270,21 @@ else
 		try
 		{
 			run = issuance.Start(Id, hosts, commonName, verbose, actor);
+			await Audit.RecordActionAsync("Requested certificate", $"Site {site!.Name} ({Id})", $"Host names: {string.Join(", ", hosts)}");
 		}
 		catch (InvalidOperationException ex)
 		{
 			error = ex.Message;
+			await Audit.RecordFailedActionAsync("Request certificate", $"Site {site!.Name} ({Id})", ex);
 		}
 	}
 
-	void Cancel()
+	async Task Cancel()
 	{
-		if (canEdit)
-			issuance.Cancel(actor);
+		if (!canEdit)
+			return;
+		issuance.Cancel(actor);
+		await Audit.RecordActionAsync("Cancelled certificate request", $"Site {site?.Name} ({Id})");
 	}
 
 	// Output arrives a line at a time; renders at most every 100 ms

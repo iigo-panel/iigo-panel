@@ -15,6 +15,7 @@
 @inject UrlEncoder UrlEncoder
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<EnableAuthenticator> Logger
+@inject IIGO.Services.AuditLogService Audit
 
 <PageTitle>Configure authenticator app</PageTitle>
 
@@ -131,6 +132,7 @@ else
         setupRequired = false;
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
+        await Audit.RecordAsync(IIGO.Data.AuditCategory.Account, "Enabled two-factor authentication", details: null, succeeded: true);
 
         message = "Your authenticator app has been verified.";
 

@@ -4,6 +4,7 @@
 @inject NavigationManager _nav
 @inject RoleManager<IdentityRole> _roleManager
 @inject ILogger<Roles> logger
+@inject IIGO.Services.AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewRoles)]
 @rendermode InteractiveServer
 
@@ -110,6 +111,7 @@ else
         if (result.Succeeded)
         {
             logger.LogWarning("{Actor} created role {RoleName}", actor, newRoleName.Trim());
+            await Audit.RecordActionAsync("Created role", $"Role {newRoleName.Trim()}");
             newRoleName = "";
             roles = _roleManager.Roles.ToList();
         }
@@ -138,6 +140,8 @@ else
                     logger.LogWarning("{Actor} deleted role {RoleName}", actor, role.Name);
                 else
                     errorMessage = string.Join(", ", result.Errors.Select(e => e.Description));
+                await Audit.RecordActionAsync(result.Succeeded ? "Deleted role" : "Delete role", $"Role {role.Name}",
+                    result.Succeeded ? null : errorMessage, result.Succeeded);
                 roles = _roleManager.Roles.ToList();
             }
         }

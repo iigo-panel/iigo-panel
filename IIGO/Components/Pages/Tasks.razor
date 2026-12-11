@@ -6,6 +6,7 @@
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<Tasks> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewScheduledTasks)]
 @attribute [StreamRendering]
 @rendermode InteractiveServer
@@ -143,7 +144,7 @@ else
         _ => "secondary"
     };
 
-    void Act(TaskRow row, string verb, Action<Microsoft.Win32.TaskScheduler.Task> action)
+    async Task Act(TaskRow row, string verb, string auditVerb, Action<Microsoft.Win32.TaskScheduler.Task> action)
     {
         if (!canEdit)
             return;
@@ -153,18 +154,20 @@ else
             var task = ScheduledTasks.GetTask(row.Name) ?? throw new InvalidOperationException($"{row.Name} no longer exists.");
             action(task);
             ShowMessage($"{row.Name} {verb}.", "Success", ToastType.Success);
+            await Audit.RecordActionAsync($"{auditVerb} scheduled task", $"Task {row.Name}");
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error with scheduled task {Name}", row.Name);
+            await Audit.RecordActionAsync($"{auditVerb} scheduled task", $"Task {row.Name}", ex.Message, succeeded: false);
             ShowMessage(ex.Message, "Error", ToastType.Danger);
         }
         Load();
     }
 
-    void RunTask(TaskRow row) => Act(row, "started", ScheduledTasks.Run);
+    Task RunTask(TaskRow row) => Act(row, "started", "Ran", ScheduledTasks.Run);
 
-    void StopTask(TaskRow row) => Act(row, "ended", ScheduledTasks.Stop);
+    Task StopTask(TaskRow row) => Act(row, "ended", "Ended", ScheduledTasks.Stop);
 
     async Task EditTask(TaskRow row)
     {
@@ -189,7 +192,7 @@ else
             message2: "Do you want to proceed?");
 
         if (confirmation)
-            Act(row, "deleted", ScheduledTasks.Delete);
+            await Act(row, "deleted", "Deleted", ScheduledTasks.Delete);
     }
 
     void Saved(Microsoft.Win32.TaskScheduler.Task task)
