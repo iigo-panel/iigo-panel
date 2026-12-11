@@ -5,6 +5,7 @@
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<Services> logger
+@inject IIGO.Services.AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewServices)]
 @attribute [StreamRendering]
 @rendermode InteractiveServer
@@ -303,11 +304,13 @@ else
         try
         {
             await work();
+            await Audit.RecordActionAsync($"{char.ToUpperInvariant(doneText[0])}{doneText[1..]} service", $"Service {service.Name}");
             ShowMessage($"{service.DisplayName} {doneText}.", "Success", ToastType.Success);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Error running {Action} on service {ServiceName}", action, service.Name);
+            await Audit.RecordActionAsync($"{action} service", $"Service {service.Name}", ex.InnerException?.Message ?? ex.Message, succeeded: false);
             ShowMessage($"{action} failed for {service.DisplayName}: {ex.InnerException?.Message ?? ex.Message}", "Error", ToastType.Danger);
         }
         finally
@@ -316,6 +319,12 @@ else
         }
         await Refresh();
     }
+
+    // What the audit log shows for a saved service. Never the password.
+    static string ServiceDetails(WindowsServiceModel model) =>
+        $"{model.BinaryPath.Trim()}; {model.StartupType}; runs as " +
+        (model.LogOnType == ServiceLogOnType.LocalSystem ? "LocalSystem" : model.LogOnType.ToString()) +
+        (string.IsNullOrWhiteSpace(model.AccountName) ? "" : $" {model.AccountName.Trim()}");
 
     protected async Task AddService()
     {
@@ -357,11 +366,13 @@ else
             {
                 ServiceManager.CreateService(serviceForm);
                 logger.LogWarning("{Actor} created service {ServiceName}", actor, serviceForm.Name.Trim());
+                await Audit.RecordActionAsync("Created service", $"Service {serviceForm.Name.Trim()}", ServiceDetails(serviceForm));
             }
             else
             {
                 ServiceManager.UpdateService(editingService, serviceForm);
                 logger.LogWarning("{Actor} changed service {ServiceName}", actor, editingService.Name);
+                await Audit.RecordActionAsync("Changed service", $"Service {editingService.Name}", ServiceDetails(serviceForm));
             }
 
             await serviceModal.HideAsync();
@@ -371,6 +382,7 @@ else
         catch (Exception ex)
         {
             logger.LogError(ex, "Error saving service {ServiceName}", serviceForm.Name);
+            await Audit.RecordFailedActionAsync(editingService == null ? "Create service" : "Change service", $"Service {serviceForm.Name.Trim()}", ex);
             ModalError = ex.Message;
         }
         await Refresh();

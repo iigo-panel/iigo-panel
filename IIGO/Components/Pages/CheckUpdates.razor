@@ -1,6 +1,7 @@
 @page "/checkupdates"
 @using IIGO.Services
 @inject WindowsUpdateService WindowsUpdateService
+@inject AuditLogService Audit
 @attribute [Authorize(Roles = "Administrator")]
 @rendermode InteractiveServer
 @implements IDisposable
@@ -201,6 +202,7 @@ else
         _installing = true;
         _rebootRequired = false;
         _progress = null;
+        await Audit.RecordActionAsync("Started installing Windows updates", "Windows Update", string.Join("; ", toInstall.Select(u => u.Title)));
 
         var progress = new Progress<UpdateInstallProgress>(async report =>
         {

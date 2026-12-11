@@ -8,6 +8,7 @@
 
 @inject SignInManager<ApplicationUser> SignInManager
 @inject ILogger<Login> Logger
+@inject IIGO.Services.AuditLogService Audit
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
 
@@ -91,10 +92,12 @@
         if (result.Succeeded)
         {
             Logger.LogInformation("User {UserName} signed in from {RemoteIp}.", Input.Username, remoteIp);
+            await Audit.RecordSignInAsync("Signed in", Input.Username, succeeded: true, "Password");
             RedirectManager.RedirectTo(ReturnUrl);
         }
         else if (result.RequiresTwoFactor)
         {
+            await Audit.RecordSignInAsync("Password accepted", Input.Username, succeeded: true, "Waiting for two-factor code");
             RedirectManager.RedirectTo(
                 "Account/LoginWith2fa",
                 new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = Input.RememberMe });
@@ -102,11 +105,14 @@
         else if (result.IsLockedOut)
         {
             Logger.LogWarning("User {UserName} is locked out after repeated failed sign-ins from {RemoteIp}.", Input.Username, remoteIp);
+            await Audit.RecordSignInAsync("Sign-in failed", Input.Username, succeeded: false, "Account locked out");
             RedirectManager.RedirectTo("Account/Lockout");
         }
         else
         {
             Logger.LogWarning("Failed sign-in for {UserName} from {RemoteIp}.", Input.Username, remoteIp);
+            await Audit.RecordSignInAsync("Sign-in failed", Input.Username, succeeded: false,
+                result.IsNotAllowed ? "Account not allowed to sign in" : "Wrong user name or password");
             errorMessage = "Error: Invalid login attempt.";
         }
     }

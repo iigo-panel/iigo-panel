@@ -7,6 +7,7 @@
 @inject IAuthorizationService AuthorizationService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<AppPool> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewAppPools)]
 @attribute [StreamRendering]
 @rendermode InteractiveServer
@@ -544,41 +545,43 @@ else
 	}
 
 	// Checked again in each handler so only users with EditAppPools can change a pool, whatever the UI shows
-	protected void RecyclePool()
+	protected async Task RecyclePool()
 	{
 		if (!canEdit)
 			return;
 
-		Run(() => IISService.Recycle(Name), "recycled");
+		await Run(() => IISService.Recycle(Name), "recycled", "Recycle");
 	}
 
-	protected void StartPool()
+	protected async Task StartPool()
 	{
 		if (!canEdit)
 			return;
 
-		Run(() => IISService.StartPool(Name), "started");
+		await Run(() => IISService.StartPool(Name), "started", "Start");
 	}
 
-	protected void StopPool()
+	protected async Task StopPool()
 	{
 		if (!canEdit)
 			return;
 
-		Run(() => IISService.StopPool(Name), "stopped");
+		await Run(() => IISService.StopPool(Name), "stopped", "Stop");
 	}
 
-	private void Run(Action action, string done)
+	private async Task Run(Action action, string done, string verb)
 	{
 		try
 		{
 			action();
 			LastMessage = $"{Name} {done}.";
 			Success = true;
+			await Audit.RecordActionAsync($"{char.ToUpperInvariant(done[0])}{done[1..]} application pool", $"Pool {Name}");
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error changing application pool {Name}", Name);
+			await Audit.RecordFailedActionAsync($"{verb} application pool", $"Pool {Name}", ex);
 			LastMessage = $"{Name} was not {done}: {ex.Message}";
 			Success = false;
 		}
@@ -648,6 +651,7 @@ else
 		{
 			IISService.UpdateAppPool(Name, editForm.Apply);
 			logger.LogInformation("{Actor} changed {Section} settings on application pool {PoolName}", actor, section, Name);
+			await Audit.RecordActionAsync($"Changed {section} settings", $"Pool {Name}");
 
 			await editModal.HideAsync();
 			LastMessage = $"{section} settings saved.";
@@ -656,6 +660,7 @@ else
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error saving {Section} settings on application pool {PoolName}", section, Name);
+			await Audit.RecordFailedActionAsync($"Change {section} settings", $"Pool {Name}", ex);
 			ModalError = ex.Message.Trim();
 		}
 		Load();

@@ -42,6 +42,11 @@ namespace IIGO.Api
                     logger.LogWarning("API key {KeyName} was refused {Method} {Path}: it needs {Area} {Access} access",
                         apiKey.Name, method, context.HttpContext.Request.Path, area ?? "full", needed.ToString().ToLowerInvariant());
 
+                    await context.HttpContext.RequestServices.GetRequiredService<AuditLogService>().RecordAsync(
+                        IIGO.Data.AuditCategory.Api, "API access denied",
+                        target: $"{method} {context.HttpContext.Request.Path}",
+                        details: $"Key needs {area ?? "full"} {needed.ToString().ToLowerInvariant()} access", succeeded: false);
+
                     var detail = area == null
                         ? "This endpoint needs an API key with full access."
                         : $"This API key doesn't have {area}:{needed.ToString().ToLowerInvariant()} access.";
@@ -59,6 +64,13 @@ namespace IIGO.Api
                     context.HttpContext.Request.Path,
                     context.HttpContext.Connection.RemoteIpAddress,
                     string.IsNullOrWhiteSpace(providedKey) ? "no API key" : "invalid, disabled or expired API key");
+
+                var reason = string.IsNullOrWhiteSpace(providedKey) ? "No API key" : "Invalid, disabled or expired API key";
+                // Only the start of the key, the same prefix the API Keys page shows, so a disabled or expired key can be recognized
+                var shown = string.IsNullOrWhiteSpace(providedKey) ? "(none)" : providedKey.Length > 12 ? providedKey[..12] + "..." : "(short key)";
+                await context.HttpContext.RequestServices.GetRequiredService<AuditLogService>().RecordAsAsync(
+                    IIGO.Data.AuditCategory.SignIn, "API key rejected", shown, IIGO.Data.AuditActorType.ApiKey,
+                    target: $"{context.HttpContext.Request.Method} {context.HttpContext.Request.Path}", details: reason, succeeded: false);
 
                 context.Result = new UnauthorizedResult();
             }

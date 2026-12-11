@@ -8,6 +8,7 @@
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<ResetAuthenticator> Logger
+@inject IIGO.Services.AuditLogService Audit
 
 <PageTitle>Reset authenticator key</PageTitle>
 
@@ -43,6 +44,7 @@
         await UserManager.ResetAuthenticatorKeyAsync(user);
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has reset their authentication app key.", userId);
+        await Audit.RecordAsync(IIGO.Data.AuditCategory.Account, "Reset authenticator key", details: null, succeeded: true);
 
         await SignInManager.RefreshSignInAsync(user);
 

@@ -7,6 +7,7 @@
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<GenerateRecoveryCodes> Logger
+@inject IIGO.Services.AuditLogService Audit
 
 <PageTitle>Generate two-factor authentication (2FA) recovery codes</PageTitle>
 
@@ -66,5 +67,6 @@ else
         message = "You have generated new recovery codes.";
 
         Logger.LogInformation("User with ID '{UserId}' has generated new 2FA recovery codes.", userId);
+        await Audit.RecordAsync(IIGO.Data.AuditCategory.Account, "Generated new recovery codes", details: null, succeeded: true);
     }
 }

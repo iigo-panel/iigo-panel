@@ -7,6 +7,7 @@
 @inject PluginRegistry Plugins
 @inject NavigationManager _nav
 @inject ILogger<RolePermissions> logger
+@inject IIGO.Services.AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewRoles)]
 @rendermode InteractiveServer
 
@@ -97,6 +98,7 @@ else
 
         await _permissionService.SetRoleFeaturesAsync(role.Id, selectedFeatures);
         logger.LogWarning("{Actor} set permissions of role {RoleName} to [{Features}]", actor, role.Name, string.Join(", ", selectedFeatures.Order()));
+        await Audit.RecordActionAsync("Changed role permissions", $"Role {role.Name}", string.Join(", ", selectedFeatures.Order()));
         saveMessage = "Saved!";
     }
 

@@ -9,6 +9,7 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<LoginWith2fa> Logger
+@inject IIGO.Services.AuditLogService Audit
 
 <PageTitle>Two-factor authentication</PageTitle>
 
@@ -80,16 +81,19 @@
         if (result.Succeeded)
         {
             Logger.LogInformation("User with ID '{UserId}' logged in with 2fa.", userId);
+            await Audit.RecordSignInAsync("Signed in", user.UserName, succeeded: true, "Authenticator code");
             RedirectManager.RedirectTo(ReturnUrl);
         }
         else if (result.IsLockedOut)
         {
             Logger.LogWarning("User with ID '{UserId}' account locked out.", userId);
+            await Audit.RecordSignInAsync("Sign-in failed", user.UserName, succeeded: false, "Account locked out at the authenticator code");
             RedirectManager.RedirectTo("Account/Lockout");
         }
         else
         {
             Logger.LogWarning("Invalid authenticator code entered for user with ID '{UserId}'.", userId);
+            await Audit.RecordSignInAsync("Sign-in failed", user.UserName, succeeded: false, "Wrong authenticator code");
             message = "Error: Invalid authenticator code.";
         }
     }

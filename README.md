@@ -94,6 +94,17 @@ Notification secrets (the SMTP password, SendGrid and Postmark keys, AWS secret 
 
 Pages are only available to users whose role has the matching feature, except the Administrator role, which has everything. The System Status and Processes pages need the `View System Status` feature, because the process list shows every process's command line. Roles and their permissions, users and API keys can only be changed by administrators.
 
+## Audit log
+
+The Audit Log page (Administration > Audit Log) shows who did what, when, from which IP address, and whether it worked. Only the Administrator role can open it. It records:
+
+- Sign-ins: successful and failed attempts (with the user name that was typed), lockouts, single sign-on, sign-outs and sign-in rate limits.
+- API keys that are missing, invalid, disabled or expired (the first 12 characters, the same prefix the API Keys page shows), and keys refused for lack of permission.
+- Changes made in the panel's pages, and changes users make to their own password and two-factor settings. Secret setting values are never written to the log, only that they changed.
+- API calls that can change something (anything but `GET`), with the key's name and the response status. Reads aren't recorded.
+
+Entries are deleted after a year. The panel checks at startup and once a day. If an entry can't be written, the action still goes ahead and the error goes to the `IIGO` event log. Behind a reverse proxy the recorded address is the proxy's, because the panel doesn't read forwarded headers. Plugins can record their own entries through `AuditLogService`.
+
 ## API
 
 Create a key on the API Keys page and send it in the `X-API-KEY` header. Each key is limited to the areas it's given, at one of these levels:

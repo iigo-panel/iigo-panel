@@ -6,6 +6,7 @@
 @inject IISService IISService
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<Websites> logger
+@inject AuditLogService Audit
 @attribute [Authorize(Policy = Feature.ViewWebsites)]
 @rendermode InteractiveServer
 
@@ -121,7 +122,7 @@ else
     }
 
     // Checked again in each handler so only administrators can change a site, whatever the UI shows
-    protected void RestartSite(long siteId)
+    protected async Task RestartSite(long siteId)
     {
         if (!isAdmin)
             return;
@@ -133,10 +134,11 @@ else
         }
         catch {}
         logger.LogInformation("{Actor} restarted site {SiteId}", actor, siteId);
+        await Audit.RecordActionAsync("Restarted site", SiteTarget(siteId));
         IISService.RestartSite(siteId);
     }
 
-    protected void StartSite(long siteId)
+    protected async Task StartSite(long siteId)
     {
         if (!isAdmin)
             return;
@@ -148,10 +150,11 @@ else
         }
         catch { }
         logger.LogInformation("{Actor} started site {SiteId}", actor, siteId);
+        await Audit.RecordActionAsync("Started site", SiteTarget(siteId));
         IISService.StartSite(siteId);
     }
 
-    protected void StopSite(long siteId)
+    protected async Task StopSite(long siteId)
     {
         if (!isAdmin)
             return;
@@ -163,6 +166,7 @@ else
         }
         catch { }
         logger.LogInformation("{Actor} stopped site {SiteId}", actor, siteId);
+        await Audit.RecordActionAsync("Stopped site", SiteTarget(siteId));
         IISService.StopSite(siteId);
     }
 
@@ -190,11 +194,13 @@ else
             {
                 IISService.DeleteWebsite(siteId);
                 logger.LogWarning("{Actor} deleted site {SiteName} ({SiteId})", actor, siteName, siteId);
+                await Audit.RecordActionAsync("Deleted site", $"Site {siteName} ({siteId})");
                 ShowMessage($"{siteName} deleted!", "Success", ToastType.Success);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Error deleting site {SiteName} ({SiteId})", siteName, siteId);
+                await Audit.RecordFailedActionAsync("Delete site", $"Site {siteName} ({siteId})", ex);
                 ShowMessage($"Delete failed: {ex.Message}", "Error", ToastType.Danger);
             }
 
@@ -208,6 +214,18 @@ else
     }
 
     List<ToastMessage> messages = new List<ToastMessage>();
+
+    private string SiteTarget(long siteId)
+    {
+        try
+        {
+            return $"Site {IISService.GetSite(siteId)?.Name} ({siteId})";
+        }
+        catch
+        {
+            return $"Site {siteId}";
+        }
+    }
 
     private void ShowMessage(string message, string title, ToastType toastType) => messages.Add(CreateToastMessage(message, title, toastType));
 

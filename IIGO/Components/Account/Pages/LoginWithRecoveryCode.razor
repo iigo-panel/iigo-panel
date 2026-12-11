@@ -9,6 +9,7 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<LoginWithRecoveryCode> Logger
+@inject IIGO.Services.AuditLogService Audit
 
 <PageTitle>Recovery code verification</PageTitle>
 
@@ -68,16 +69,19 @@
         if (result.Succeeded)
         {
             Logger.LogInformation("User with ID '{UserId}' logged in with a recovery code.", userId);
+            await Audit.RecordSignInAsync("Signed in", user.UserName, succeeded: true, "Recovery code");
             RedirectManager.RedirectTo(ReturnUrl);
         }
         else if (result.IsLockedOut)
         {
             Logger.LogWarning("User account locked out.");
+            await Audit.RecordSignInAsync("Sign-in failed", user.UserName, succeeded: false, "Account locked out at the recovery code");
             RedirectManager.RedirectTo("Account/Lockout");
         }
         else
         {
             Logger.LogWarning("Invalid recovery code entered for user with ID '{UserId}' ", userId);
+            await Audit.RecordSignInAsync("Sign-in failed", user.UserName, succeeded: false, "Wrong recovery code");
             message = "Error: Invalid recovery code entered.";
         }
     }

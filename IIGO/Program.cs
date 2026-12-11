@@ -71,7 +71,7 @@ namespace IIGO
 
             // API controllers (IIGO.Api), protected by keys from the API Keys page. Enums are written as
             // names ("Started", "Inbound"); requests may send names or numbers.
-            var mvc = builder.Services.AddControllers()
+            var mvc = builder.Services.AddControllers(options => options.Filters.Add<IIGO.Api.AuditApiFilter>())
                 .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
             builder.Services.AddCascadingAuthenticationState();
@@ -182,11 +182,17 @@ namespace IIGO
 
                     return RateLimitPartition.GetNoLimiter("none");
                 });
-                options.OnRejected = (context, _) =>
+                options.OnRejected = async (context, _) =>
                 {
-                    context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>()
-                        .LogWarning("Rate limit reached for {RemoteIp} on {Path}", context.HttpContext.Connection.RemoteIpAddress, context.HttpContext.Request.Path);
-                    return ValueTask.CompletedTask;
+                    var http = context.HttpContext;
+                    http.RequestServices.GetRequiredService<ILogger<Program>>()
+                        .LogWarning("Rate limit reached for {RemoteIp} on {Path}", http.Connection.RemoteIpAddress, http.Request.Path);
+
+                    // Repeated sign-in attempts are worth seeing in the audit log; API callers over the limit are not
+                    if (http.Request.Path.StartsWithSegments("/Account"))
+                        await http.RequestServices.GetRequiredService<AuditLogService>().RecordAsAsync(
+                            AuditCategory.SignIn, "Sign-in rate limit reached", "(unknown)", AuditActorType.Anonymous,
+                            target: http.Request.Path, succeeded: false);
                 };
             });
 
@@ -217,6 +223,13 @@ namespace IIGO
             builder.Services.AddScoped<RolePermissionService>();
             builder.Services.AddScoped<ApiKeyService>();
             builder.Services.AddScoped<UserManagementService>();
+
+            // Audit log: who signed in or changed what, from which address. Kept for a year.
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<AuditCircuitContext>();
+            builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, AuditCircuitHandler>();
+            builder.Services.AddScoped<AuditLogService>();
+            builder.Services.AddHostedService<AuditLogCleanupService>();
 
             builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
