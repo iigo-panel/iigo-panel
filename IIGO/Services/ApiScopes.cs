@@ -61,7 +61,7 @@ namespace IIGO.Services
         public static readonly IReadOnlyList<ApiArea> Areas =
         [
             new(Websites, "Websites", "Sites, bindings, applications, virtual directories and certificates",
-                OperateLabel: "Read, start, stop & restart"),
+                OperateLabel: "Read, start, stop, restart & request certificates"),
             new(AppPools, "App pools", "Everything also adds and deletes pools",
                 OperateLabel: "Read, start, stop & recycle"),
             new(Firewall, "Firewall", "Windows Firewall rules"),
