@@ -96,9 +96,7 @@ namespace IIGO
                 options.UseSqlite(conn.ConnectionString));
 
             // Plugins add services here, and pages, menu links and permissions through the registry
-            var license = LicenseInfo.Load();
-            builder.Services.AddSingleton(license);
-            var plugins = PluginLoader.Load(builder.Services, builder.Configuration, builder.Environment, license, conn.ConnectionString);
+            var plugins = PluginLoader.Load(builder.Services, builder.Configuration, builder.Environment, conn.ConnectionString);
             builder.Services.AddSingleton(plugins);
             foreach (var assembly in plugins.Assemblies)
             {
@@ -262,25 +260,6 @@ namespace IIGO
             if (app.Logger.IsEnabled(LogLevel.Information))
             {
                 app.Logger.LogInformation(new EventId(1001), "Database: {connDataSource}", conn.DataSource);
-            }
-
-            if (app.Logger.IsEnabled(LogLevel.Information))
-            {
-                app.Logger.LogInformation(new EventId(1002), "License Valid: {validLicense}", license.IsValid);
-            }
-            if (license.IsValid)
-            {
-                if (app.Logger.IsEnabled(LogLevel.Information))
-                {
-                    app.Logger.LogInformation(new EventId(1002), "License Information: {licenseKey}", license.Data.ToString());
-                }
-            }
-            else
-            {
-                if (app.Logger.IsEnabled(LogLevel.Warning))
-                {
-                    app.Logger.LogWarning(new EventId(2001), "License Invalid: {licenseKey}", license.Data.ToString());
-                }
             }
 
             foreach (var message in plugins.Messages)

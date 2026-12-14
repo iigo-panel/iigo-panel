@@ -84,10 +84,5 @@
     <ProjectReference Include="..\Microsoft.Web.Administration\Microsoft.Web.Administration.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Update="Data\license.lic">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
 </Project>
 
