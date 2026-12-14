@@ -26,7 +26,7 @@ namespace IIGO.Plugins
         static bool resolvingHooked;
 
         public static PluginRegistry Load(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment,
-            LicenseInfo license, string connectionString)
+            string connectionString)
         {
             var messages = new List<PluginLoadMessage>();
             var plugins = new List<LoadedPlugin>();
@@ -87,17 +87,10 @@ namespace IIGO.Plugins
                         continue;
                     }
 
-                    if (!string.IsNullOrEmpty(plugin.RequiredEntitlement) && !license.HasEntitlement(plugin.RequiredEntitlement))
-                    {
-                        messages.Add(new(LogLevel.Warning, $"Skipped plugin {name}: the license does not include '{plugin.RequiredEntitlement}'."));
-                        continue;
-                    }
-
                     var context = new PluginContext
                     {
                         Configuration = configuration,
                         Environment = environment,
-                        License = license,
                         ConnectionString = connectionString,
                         PluginDirectory = directory
                     };

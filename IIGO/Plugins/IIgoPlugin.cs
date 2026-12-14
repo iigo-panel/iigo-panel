@@ -17,15 +17,8 @@ namespace IIGO.Plugins
         string MinHostVersion => "1.0.0-beta1";
 
         /// <summary>
-        /// License entitlement the plugin needs, or null if it runs on any license.
-        /// The panel skips the plugin when the license doesn't list it. This is a convenience only, since the
-        /// panel is open source: a paid plugin should also check <see cref="PluginContext.License"/> itself.
-        /// </summary>
-        string? RequiredEntitlement => null;
-
-        /// <summary>
         /// Short licensing note shown on the Plugins page, such as "MIT" or "Licensed to Contoso until 2027-01-01".
-        /// Use it when the plugin has its own licensing. When null, the page shows <see cref="RequiredEntitlement"/>, if any.
+        /// The panel has no licensing of its own, so a paid plugin checks its license itself and reports it here.
         /// </summary>
         string? Licensing => null;
 

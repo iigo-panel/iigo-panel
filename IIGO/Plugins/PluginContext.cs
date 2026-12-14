@@ -1,15 +1,13 @@
-using IIGO.Services;
-
 namespace IIGO.Plugins
 {
     /// <summary>
-    /// What the panel tells a plugin about its environment
+    /// What the panel tells a plugin about its environment. The panel itself needs no license; a plugin that does
+    /// checks its own.
     /// </summary>
     public sealed class PluginContext
     {
         public required IConfiguration Configuration { get; init; }
         public required IHostEnvironment Environment { get; init; }
-        public required LicenseInfo License { get; init; }
 
         /// <summary>
         /// SQLite connection string of the panel's database, with the full path resolved.

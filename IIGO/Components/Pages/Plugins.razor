@@ -45,9 +45,7 @@ else
 }
 
 @code {
-    // The plugin's own note wins, so community plugins can describe their own licensing
+    // Plugins handle their own licensing and describe it here; the panel has none
     static string Licensing(IIGO.Plugins.IIgoPlugin plugin) =>
-        !string.IsNullOrWhiteSpace(plugin.Licensing) ? plugin.Licensing
-        : !string.IsNullOrEmpty(plugin.RequiredEntitlement) ? $"IIGO license ({plugin.RequiredEntitlement})"
-        : "None required";
+        !string.IsNullOrWhiteSpace(plugin.Licensing) ? plugin.Licensing : "None required";
 }
