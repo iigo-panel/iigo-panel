@@ -43,6 +43,7 @@ namespace IIGO.Api
         /// Hosts defaults to every host name on the site that can go on a certificate, like the page.
         /// </summary>
         [HttpPost("api/websites/{id:long}/certificate")]
+        [ApiAccessLevel(ApiAccess.Operate)]
         public ActionResult<CertificateRequestDto> RequestCertificate(long id, [FromBody] CertificateRequestBody? request)
         {
             request ??= new CertificateRequestBody();
@@ -121,6 +122,7 @@ namespace IIGO.Api
         /// usually within a second or two. A request that already finished gets 409.
         /// </summary>
         [HttpDelete("api/certificates/requests/{requestId}")]
+        [ApiAccessLevel(ApiAccess.Operate)]
         public ActionResult<CertificateRequestDto> CancelRequest(string requestId)
         {
             var run = issuance.GetRun(requestId);
