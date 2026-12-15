@@ -152,8 +152,8 @@ namespace IIGO
                 options.SlidingExpiration = true;
             });
 
-            // Per-address limits on sign-in attempts and API calls. Behind a reverse proxy, add the
-            // forwarded headers middleware so RemoteIpAddress is the client rather than the proxy.
+            // Per-address limits on sign-in attempts and API calls. Behind a trusted reverse proxy,
+            // TrustedProxyMiddleware has already set RemoteIpAddress to the client rather than the proxy.
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -232,6 +232,7 @@ namespace IIGO
             builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
             builder.Services.AddScoped<ConfigurationService>();
+            builder.Services.AddSingleton<TrustedProxyState>();
             builder.Services.AddScoped<MonitorHistoryService>();
             // Singletons so pages can read their status, and hosted services so they run in the background
             builder.Services.AddSingleton<AppPoolMonitorService>();
@@ -281,6 +282,11 @@ namespace IIGO
             }
 
             UpdateDatabase(app);
+
+            // Before anything that reads the client address or scheme (HSTS, the HTTPS redirect, rate limits, the audit log).
+            // The settings are read from the database here and again whenever they change.
+            app.Services.GetRequiredService<TrustedProxyState>().Reload();
+            app.UseMiddleware<TrustedProxyMiddleware>();
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
@@ -440,6 +446,9 @@ namespace IIGO
             {
                 using (var context = serviceScope.ServiceProvider.GetService<ApplicationDbContext>()!)
                 {
+                    // Settings only exist once the panel has run, so none means a brand new install
+                    var isNewInstall = !context.ConfigSetting.Any();
+
                     if (context.ConfigSetting.FirstOrDefault(x => x.SettingName == "AppPoolNotificationThreshold") == null)
                         context.ConfigSetting.Add(new ConfigSetting { SettingName = "AppPoolNotificationThreshold", SettingValue = "5,30" });
 
@@ -493,9 +502,22 @@ namespace IIGO
                         context.ConfigSetting.Add(new ConfigSetting { SettingName = "CertificateExpirationThresholdMigrated", SettingValue = "true" });
                     }
 
+                    // New installs expect Cloudflare in front. Existing installs keep reading the connection's
+                    // address until an administrator picks a proxy, so an update doesn't change whom the panel trusts.
+                    if (context.ConfigSetting.FirstOrDefault(x => x.SettingName == TrustedProxySettings.ModeSetting) == null)
+                        context.ConfigSetting.Add(new ConfigSetting
+                        {
+                            SettingName = TrustedProxySettings.ModeSetting,
+                            SettingValue = isNewInstall ? TrustedProxySettings.ModeCloudflare : TrustedProxySettings.ModeNone
+                        });
+
+                    if (context.ConfigSetting.FirstOrDefault(x => x.SettingName == TrustedProxySettings.AddressesSetting) == null)
+                        context.ConfigSetting.Add(new ConfigSetting { SettingName = TrustedProxySettings.AddressesSetting, SettingValue = "" });
+
                     context.SaveChanges();
                 }
             }
+            app.Services.GetRequiredService<TrustedProxyState>().Reload();
 
             using (var scope = app.Services.GetRequiredService<IServiceScopeFactory>().CreateScope())
             {

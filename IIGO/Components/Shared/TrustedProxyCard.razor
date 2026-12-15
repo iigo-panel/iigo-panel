@@ -1,0 +1,129 @@
+@* Settings card for the reverse proxy the panel is reached through. See TrustedProxySettings. *@
+@using IIGO.Services
+@inject ConfigurationService configService
+@inject TrustedProxyState proxyState
+@inject AuditCircuitContext circuit
+@inject AuditLogService Audit
+
+<SectionCard Title="Reverse proxy" Subtitle="Requests through a trusted proxy are logged and rate limited by the client's address instead of the proxy's.">
+    @if (fromAppSettings)
+    {
+        <div class="alert alert-info">
+            Set to <strong>@proxyState.Current.Mode</strong> in <code>appsettings.json</code> (the <code>@TrustedProxySettings.ConfigSection</code> section),
+            which overrides this page. Remove that section to manage it here.
+        </div>
+    }
+
+    <fieldset class="mb-3" disabled="@(ReadOnly || fromAppSettings)">
+        <legend class="form-label fs-6">The panel is reached through</legend>
+        @foreach (var option in TrustedProxySettings.Modes)
+        {
+            var value = option;
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="trusted-proxy-mode" id="trusted-proxy-@value"
+                       checked="@(mode == value)" @onchange="@(() => mode = value)" />
+                <label class="form-check-label" for="trusted-proxy-@value">@Label(value)</label>
+            </div>
+        }
+
+        @if (mode == TrustedProxySettings.ModeOther)
+        {
+            <div class="mt-2">
+                <label class="form-label" for="trusted-proxy-addresses">Proxy addresses</label>
+                <textarea class="form-control font-monospace" id="trusted-proxy-addresses" rows="3" @bind="addresses"
+                          placeholder="10.0.0.5, 192.168.10.0/24, 2001:db8::/48"></textarea>
+                <div class="form-text">
+                    Addresses or CIDR ranges of the proxies that connect to the panel, separated by commas or new lines.
+                    The client address is read from <code>X-Forwarded-For</code>.
+                </div>
+            </div>
+        }
+    </fieldset>
+
+    <div class="form-text mb-3">
+        Only trust a proxy the panel is actually behind. Anyone who can reach the panel from a trusted address can set the client address it records.
+        @if (circuit.RemoteIpAddress != null)
+        {
+            <br />
+            <span>When this page opened, the panel saw your address as <strong>@TrustedProxySettings.Normalize(circuit.RemoteIpAddress)</strong>.</span>
+        }
+    </div>
+
+    @if (error != null)
+    {
+        <div class="text-danger mb-3">@error</div>
+    }
+
+    @if (!ReadOnly && !fromAppSettings)
+    {
+        <div class="d-flex align-items-center gap-3">
+            <button class="btn btn-primary" @onclick="Save">Save Settings</button>
+            @if (saveMessage != null)
+            {
+                <span class="text-success">@saveMessage</span>
+            }
+        </div>
+    }
+</SectionCard>
+
+@code {
+    [Parameter]
+    public bool ReadOnly { get; set; }
+
+    string mode = TrustedProxySettings.ModeNone;
+    string addresses = "";
+    bool fromAppSettings;
+    string? error;
+    string? saveMessage;
+
+    static string Label(string mode) => mode switch
+    {
+        TrustedProxySettings.ModeNone => "None (direct connections)",
+        TrustedProxySettings.ModeCloudflare => "Cloudflare (Cloudflare's published IP ranges)",
+        TrustedProxySettings.ModeOther => "Other proxy",
+        _ => mode
+    };
+
+    protected override void OnInitialized()
+    {
+        fromAppSettings = proxyState.Current.FromAppSettings;
+        mode = configService.GetSetting(TrustedProxySettings.ModeSetting, TrustedProxySettings.ModeNone);
+        if (!TrustedProxySettings.Modes.Contains(mode))
+            mode = TrustedProxySettings.ModeNone;
+        addresses = configService.GetSetting(TrustedProxySettings.AddressesSetting);
+    }
+
+    async Task Save()
+    {
+        error = null;
+        saveMessage = null;
+
+        // Addresses are kept when another mode is picked, so switching back doesn't lose them
+        var invalid = TrustedProxySettings.ParseAddresses(addresses, out var networks);
+        var formatted = TrustedProxySettings.Format(networks);
+        if (mode == TrustedProxySettings.ModeOther)
+        {
+            if (invalid.Count > 0)
+                error = $"These aren't addresses or CIDR ranges: {string.Join(", ", invalid)}.";
+            else if (networks.Count == 0)
+                error = "Enter at least one proxy address, or pick None.";
+        }
+        if (error == null && formatted.Length > TrustedProxySettings.MaxAddressesLength)
+            error = $"The address list can be at most {TrustedProxySettings.MaxAddressesLength} characters. Use wider CIDR ranges to shorten it.";
+        if (error != null)
+            return;
+
+        configService.SaveSettings(new Dictionary<string, string>
+        {
+            [TrustedProxySettings.ModeSetting] = mode,
+            [TrustedProxySettings.AddressesSetting] = formatted
+        });
+        addresses = formatted;
+        proxyState.Reload();
+
+        await Audit.RecordActionAsync("Changed Reverse proxy settings", "Settings",
+            $"{TrustedProxySettings.ModeSetting}={mode}; {TrustedProxySettings.AddressesSetting}={formatted}");
+
+        saveMessage = "Saved! Applies to new connections. Reload the page to see the address the panel now sees for you.";
+    }
+}
