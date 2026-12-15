@@ -12,7 +12,7 @@
 
 <PageTitle>Settings</PageTitle>
 
-<PageHeader Title="Settings" Subtitle="Sign-in security and the services notifications are sent through. Choose which ones each monitor uses on the monitor's own page." />
+<PageHeader Title="Settings" Subtitle="Sign-in security, the reverse proxy and the services notifications are sent through. Choose which ones each monitor uses on the monitor's own page." />
 
 @if (!isAdmin)
 {
@@ -31,6 +31,9 @@
                 </div>
             }
         </MonitorSettings>
+    </div>
+    <div class="col-xl-6">
+        <TrustedProxyCard ReadOnly="!isAdmin" />
     </div>
 </div>
 

@@ -74,6 +74,25 @@ To set it by hand, add a Kestrel endpoint to `appsettings.json` with a certifica
 
 Alternatively, run the panel behind a reverse proxy that terminates TLS and forwards the client address.
 
+### Behind Cloudflare or another proxy
+
+Pick the proxy under **Settings > Security > Reverse proxy**. Requests from it then take the client's address and scheme from its headers, so sign-in limits, lockouts and the audit log see the client instead of the proxy. Requests from any other address are left alone, so their headers can't be forged.
+
+- **None**: the panel is reached directly. Forwarded headers are ignored.
+- **Cloudflare**: trusts Cloudflare's published IP ranges (built into the panel) and reads `CF-Connecting-IP`. The default for new installs; updated installs stay on None until you change it.
+- **Other**: trusts the addresses and CIDR ranges you enter and reads `X-Forwarded-For`.
+
+Changes apply without a restart. To override the page, for example after entering a wrong list, add this to `appsettings.json`; the page then shows the setting as read-only:
+
+```json
+"TrustedProxy": {
+  "Mode": "Other",
+  "Addresses": "10.0.0.5, 192.168.10.0/24"
+}
+```
+
+`Mode` is `None`, `Cloudflare` or `Other`. `Addresses` is only used with `Other`.
+
 Sign-in is limited to 10 attempts per minute per address, and an account is locked for 15 minutes after 5 failed attempts. Passwords must be at least 12 characters.
 
 Set `AllowedHosts` in `appsettings.json` to the host name the panel is reached on (for example `"AllowedHosts": "panel.example.com"`) so requests with a forged `Host` header are rejected.
@@ -103,7 +122,7 @@ The Audit Log page (Administration > Audit Log) shows who did what, when, from w
 - Changes made in the panel's pages, and changes users make to their own password and two-factor settings. Secret setting values are never written to the log, only that they changed.
 - API calls that can change something (anything but `GET`), with the key's name and the response status. Reads aren't recorded.
 
-Entries are deleted after a year. The panel checks at startup and once a day. If an entry can't be written, the action still goes ahead and the error goes to the `IIGO` event log. Behind a reverse proxy the recorded address is the proxy's, because the panel doesn't read forwarded headers. Plugins can record their own entries through `AuditLogService`.
+Entries are deleted after a year. The panel checks at startup and once a day. If an entry can't be written, the action still goes ahead and the error goes to the `IIGO` event log. Behind a reverse proxy the recorded address is the proxy's unless the proxy is trusted (see [Behind Cloudflare or another proxy](#behind-cloudflare-or-another-proxy)). Plugins can record their own entries through `AuditLogService`.
 
 ## API
 
