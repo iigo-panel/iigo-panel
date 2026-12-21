@@ -71,7 +71,7 @@
   <!-- Transitive dependencies that had vulnerabilities -->
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="[10.0.16, 10.999.0)" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
