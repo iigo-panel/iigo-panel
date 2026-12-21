@@ -51,6 +51,8 @@ namespace IIGO.Services
 
         public const string Websites = "websites";
         public const string AppPools = "apppools";
+        // Linux edition
+        public const string Backends = "backends";
         public const string Firewall = "firewall";
         public const string IPSecurity = "ipsecurity";
         public const string ScheduledTasks = "tasks";
@@ -58,24 +60,18 @@ namespace IIGO.Services
         public const string Monitors = "monitors";
         public const string Updates = "updates";
 
-        public static readonly IReadOnlyList<ApiArea> Areas =
-        [
-            new(Websites, "Websites", "Sites, bindings, applications, virtual directories and certificates",
-                OperateLabel: "Read, start, stop, restart & request certificates"),
-            new(AppPools, "App pools", "Everything also adds and deletes pools",
-                OperateLabel: "Read, start, stop & recycle"),
-            new(Firewall, "Firewall", "Windows Firewall rules"),
-            new(IPSecurity, "IP restrictions", "Server-wide IIS allow and deny rules"),
-            new(ScheduledTasks, "Scheduled tasks", "Everything also adds, changes, enables, disables and deletes tasks",
-                OperateLabel: "Read, run & stop"),
-            new(Services, "Services", "The API can't add, change, stop or delete services",
-                OperateLabel: "Read, start & restart", HasWrite: false),
-            new(Monitors, "Monitors", "App Pool and HTTPS monitor status, events and settings"),
-            new(Updates, "Windows updates", "Installing is only on the Check Updates page",
-                OperateLabel: "Read & check for updates", HasWrite: false),
-        ];
+        /// <summary>The areas this edition has, set by the host at startup (IigoHostOptions.ApiAreas)</summary>
+        public static IReadOnlyList<ApiArea> Areas { get; private set; } = [];
 
-        static readonly Dictionary<string, ApiArea> AreasByName = Areas.ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
+        static Dictionary<string, ApiArea> AreasByName = [];
+
+        /// <summary>Sets the areas once at startup, before any request is handled</summary>
+        internal static void UseAreas(IEnumerable<ApiArea> areas)
+        {
+            var list = areas.ToList();
+            AreasByName = list.ToDictionary(x => x.Name, StringComparer.OrdinalIgnoreCase);
+            Areas = list;
+        }
 
         static IEnumerable<string> Split(string? scopes) =>
             (scopes ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

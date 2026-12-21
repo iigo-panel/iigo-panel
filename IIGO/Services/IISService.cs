@@ -152,7 +152,7 @@ namespace IIGO.Services
             }
             catch (Exception ex)
             {
-                EventLog.WriteEntry(Constants.EventLogSource, $"Error loading application pools\n\n{ex.Demystify()}", EventLogEntryType.Error, 1005);
+                EventLog.WriteEntry(WindowsConstants.EventLogSource, $"Error loading application pools\n\n{ex.Demystify()}", EventLogEntryType.Error, 1005);
                 return [];
             }
         }
@@ -164,7 +164,7 @@ namespace IIGO.Services
             }
             catch (Exception ex)
             {
-                EventLog.WriteEntry(Constants.EventLogSource, $"Error loading application pools\n\n{ex.Demystify()}", EventLogEntryType.Error, 1005);
+                EventLog.WriteEntry(WindowsConstants.EventLogSource, $"Error loading application pools\n\n{ex.Demystify()}", EventLogEntryType.Error, 1005);
                 return null;
             }
         }

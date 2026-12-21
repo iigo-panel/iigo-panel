@@ -8,7 +8,7 @@
         /// <value>The executing assembly.</value>
         public static System.Reflection.Assembly ExecutingAssembly
         {
-            get { return executingAssembly ??= System.Reflection.Assembly.GetExecutingAssembly(); }
+            get { return executingAssembly ??= System.Reflection.Assembly.GetEntryAssembly() ?? System.Reflection.Assembly.GetExecutingAssembly(); }
         }
         private static System.Reflection.Assembly? executingAssembly;
 

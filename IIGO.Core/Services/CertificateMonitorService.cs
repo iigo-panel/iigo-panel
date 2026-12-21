@@ -1,8 +1,6 @@
 using IIGO.Data;
 using IIGO.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Web.Administration;
-using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 namespace IIGO.Services
@@ -17,12 +15,10 @@ namespace IIGO.Services
     /// <summary>
     /// Checks the certificates on HTTPS bindings of running sites for expiration, missing
     /// certificates, and certificates that don't cover the binding's host name.
+    /// The edition supplies the bindings (<see cref="ISiteDirectory"/>) and the certificates (<see cref="ICertificateSource"/>).
     /// </summary>
     public class CertificateMonitorService(IServiceScopeFactory scopeFactory, ILogger<CertificateMonitorService> logger) : MonitorServiceBase(scopeFactory, logger)
     {
-        // Stores IIS uses for binding certificates, checked when a binding doesn't name its store
-        static readonly string[] DefaultStores = ["My", "WebHosting"];
-
         // Last time each issue was included in a notification, so the same issue isn't re-sent every run
         readonly Dictionary<string, DateTime> _notified = [];
 
@@ -45,95 +41,54 @@ namespace IIGO.Services
         protected override async Task RunCheckAsync(IServiceProvider services, ApplicationDbContext context, CancellationToken ct)
         {
             var thresholdDays = GetIntSetting(context, "CertificateExpirationThreshold", 14);
+            var directory = services.GetRequiredService<ISiteDirectory>();
+            var source = services.GetRequiredService<ICertificateSource>();
             var issues = new List<CertificateIssue>();
 
-            var started = IisStateReader.GetStates(IisStateReader.Sites, useCache: false)
-                .Where(x => x.Value == "Started")
-                .Select(x => x.Key)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            // Not read-only: loading an SNI binding's certificate sets its SslFlags in memory, which throws on a
-            // read-only manager. Nothing is saved because CommitChanges() is never called.
-            var manager = new IisServerManager(false, ApplicationHostConfigPath);
-            foreach (Site site in manager.Sites)
+            foreach (var binding in await directory.GetRunningHttpsBindingsAsync(ct))
             {
                 ct.ThrowIfCancellationRequested();
 
-                if (!started.Contains(site.Name))
-                    continue;
-
-                foreach (Binding binding in site.Bindings)
-                {
-                    if (!string.Equals(binding.Protocol, "https", StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    // Centralized certificates live in a file share, not a certificate store
-                    if (binding.SslFlags.HasFlag(SslFlags.CentralCertStore))
-                        continue;
-
-                    issues.AddRange(CheckBinding(site.Name, binding, thresholdDays));
-                }
+                using var lookup = source.Find(binding);
+                issues.AddRange(CheckBinding(binding, lookup, thresholdDays, DateTime.Now));
             }
 
             LastIssues = issues;
             await NotifyAsync(services, context, issues, ct);
         }
 
-        static IEnumerable<CertificateIssue> CheckBinding(string siteName, Binding binding, int thresholdDays)
+        /// <summary>
+        /// The issues with one binding's certificate. <paramref name="now"/> is local time, like the certificate's dates.
+        /// </summary>
+        public static IEnumerable<CertificateIssue> CheckBinding(HttpsBindingInfo binding, CertificateLookup lookup, int thresholdDays, DateTime now)
         {
-            var bindingInfo = binding.BindingInformation;
-            if (binding.CertificateHash == null || binding.CertificateHash.Length == 0)
+            if (lookup.Status == CertificateLookupStatus.NoCertificate)
             {
-                yield return new CertificateIssue(siteName, bindingInfo, CertificateIssueType.NoCertificate, "No certificate is assigned to the binding");
+                yield return new CertificateIssue(binding.SiteName, binding.Binding, CertificateIssueType.NoCertificate, lookup.Description ?? "No certificate is assigned to the binding");
                 yield break;
             }
 
-            var thumbprint = Convert.ToHexString(binding.CertificateHash);
-            using var cert = FindCertificate(binding.CertificateStoreName, thumbprint);
-            if (cert == null)
+            var cert = lookup.Certificate;
+            if (lookup.Status == CertificateLookupStatus.NotFound || cert == null)
             {
-                yield return new CertificateIssue(siteName, bindingInfo, CertificateIssueType.NotFound, $"Certificate {thumbprint} was not found in the certificate store");
+                yield return new CertificateIssue(binding.SiteName, binding.Binding, CertificateIssueType.NotFound, lookup.Description ?? "The certificate was not found");
                 yield break;
             }
 
-            var daysLeft = (cert.NotAfter - DateTime.Now).TotalDays;
+            var daysLeft = (cert.NotAfter - now).TotalDays;
             if (daysLeft <= 0)
-                yield return new CertificateIssue(siteName, bindingInfo, CertificateIssueType.Expired, $"Certificate expired on {cert.NotAfter:d}");
+                yield return new CertificateIssue(binding.SiteName, binding.Binding, CertificateIssueType.Expired, $"Certificate expired on {cert.NotAfter:d}");
             else if (daysLeft < thresholdDays)
-                yield return new CertificateIssue(siteName, bindingInfo, CertificateIssueType.Expiring, $"Certificate expires in {(int)daysLeft} days ({cert.NotAfter:d})");
+                yield return new CertificateIssue(binding.SiteName, binding.Binding, CertificateIssueType.Expiring, $"Certificate expires in {(int)daysLeft} days ({cert.NotAfter:d})");
 
             var host = binding.Host;
             if (!string.IsNullOrEmpty(host) && !CoversHost(cert, host))
-                yield return new CertificateIssue(siteName, bindingInfo, CertificateIssueType.HostMismatch, $"Certificate issued to {cert.GetNameInfo(X509NameType.DnsName, false)} does not cover {host}");
-        }
-
-        static X509Certificate2? FindCertificate(string? storeName, string thumbprint)
-        {
-            var stores = string.IsNullOrEmpty(storeName) ? DefaultStores : [storeName, .. DefaultStores.Where(x => !x.Equals(storeName, StringComparison.OrdinalIgnoreCase))];
-            foreach (var name in stores)
-            {
-                using var store = new X509Store(name, StoreLocation.LocalMachine);
-                try
-                {
-                    store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
-                }
-                catch (CryptographicException)
-                {
-                    // Store doesn't exist on this server
-                    continue;
-                }
-
-                var found = store.Certificates.Find(X509FindType.FindByThumbprint, thumbprint, false);
-                if (found.Count > 0)
-                    return found[0];
-            }
-
-            return null;
+                yield return new CertificateIssue(binding.SiteName, binding.Binding, CertificateIssueType.HostMismatch, $"Certificate issued to {cert.GetNameInfo(X509NameType.DnsName, false)} does not cover {host}");
         }
 
         static bool CoversHost(X509Certificate2 cert, string host)
         {
-            // IIS wildcard bindings ("*.example.com") need a concrete name to test against
+            // Wildcard bindings ("*.example.com") need a concrete name to test against
             if (host.StartsWith("*.", StringComparison.Ordinal))
                 host = "wildcard-check" + host[1..];
 

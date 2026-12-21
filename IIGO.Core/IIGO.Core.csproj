@@ -1,0 +1,80 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    The part of IIGO Panel that runs on every edition: sign-in, users, roles, settings, API keys, the audit log,
+    notifications, the layout and the plugin API. The Windows (IIGO) and Linux (IIGO.Linux) hosts reference it and
+    add their own pages and services.
+
+    Plugins compile against this assembly, so one plugin build runs on both editions. Public types here keep the
+    namespaces they had when they lived in IIGO, and IIGO forwards them here, so plugins built against IIGO still load.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Keeps the namespaces of components and pages the same as when they lived in IIGO -->
+    <RootNamespace>IIGO</RootNamespace>
+    <AssemblyName>IIGO.Core</AssemblyName>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <!-- Serves wwwroot at the site root (css/app.css, favicon.ico), the addresses it had in IIGO, instead of _content/IIGO.Core -->
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <AssemblyVersion>1.0.3.0</AssemblyVersion>
+    <Version>1.0.3</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The implicit usings of Microsoft.NET.Sdk.Web, which this code was written with -->
+  <ItemGroup>
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Routing" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <Using Include="System.Net.Http.Json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="IIGO" />
+    <InternalsVisibleTo Include="IIGO.Linux" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AsyncAwaitBestPractices" Version="11.0.0" />
+    <PackageReference Include="Ben.Demystifier" Version="0.4.1" />
+    <PackageReference Include="Blazor.Bootstrap" Version="4.1.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="Semver" Version="3.0.0" />
+    <PackageReference Include="Whois" Version="3.0.1" />
+  </ItemGroup>
+
+  <!-- Notification services -->
+  <ItemGroup>
+    <PackageReference Include="MailKit" Version="5.1.0" />
+    <PackageReference Include="Postmark" Version="5.4.1" />
+    <PackageReference Include="AWSSDK.SimpleEmail" Version="4.1.0.7" />
+    <PackageReference Include="SendGrid" Version="9.29.3" />
+    <PackageReference Include="Slack.Webhooks" Version="1.1.6" />
+    <PackageReference Include="Discord.Net.Webhook" Version="3.20.2" />
+    <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.0.7" />
+  </ItemGroup>
+
+  <!-- Transitive dependencies that had vulnerabilities -->
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,111 @@
+﻿@using IIGO.Hosting
+@using IIGO.Plugins
+@inject PluginRegistry Plugins
+@inject IigoHostOptions Host
+
+<a class="sidebar-brand" href="">
+    <img src="favicon-32x32.png" alt="" />
+    <span class="brand-text">IIGO</span>
+</a>
+
+<nav class="sidebar-nav" aria-label="Main">
+    <AuthorizeView>
+        <Authorized>
+            <div class="nav-section">
+                <NavLink class="nav-link" href="" Match="NavLinkMatch.All" title="Dashboard">
+                    <i class="bi bi-speedometer2" aria-hidden="true"></i><span class="nav-label">Dashboard</span>
+                </NavLink>
+            </div>
+
+            @* The edition's links (websites, services and so on) come from the host, then plugin links *@
+            @foreach (var section in new[] { NavSections.WebServer, NavSections.System }.Where(HasLinks))
+            {
+                <div class="nav-section">
+                    <div class="nav-section-title">@section</div>
+                    @HostLinks(section)
+                    <PluginNavItems Section="@section" />
+                </div>
+            }
+
+            <div class="nav-section">
+                <div class="nav-section-title">Administration</div>
+                @if (context.User.IsInRole("Administrator"))
+                {
+                    <NavLink class="nav-link" href="/users" title="Users">
+                        <i class="bi bi-people" aria-hidden="true"></i><span class="nav-label">Users</span>
+                    </NavLink>
+                    <NavLink class="nav-link" href="/auditlog" title="Audit Log">
+                        <i class="bi bi-journal-text" aria-hidden="true"></i><span class="nav-label">Audit Log</span>
+                    </NavLink>
+                }
+                <AuthorizeView Policy="@IIGO.Services.Feature.ViewRoles">
+                    <Authorized Context="auth">
+                        <NavLink class="nav-link" href="/roles" title="Roles">
+                            <i class="bi bi-person-badge" aria-hidden="true"></i><span class="nav-label">Roles</span>
+                        </NavLink>
+                    </Authorized>
+                </AuthorizeView>
+                <AuthorizeView Policy="@IIGO.Services.Feature.ViewApiKeys">
+                    <Authorized Context="auth">
+                        <NavLink class="nav-link" href="/apikeys" title="API Keys">
+                            <i class="bi bi-key" aria-hidden="true"></i><span class="nav-label">API Keys</span>
+                        </NavLink>
+                    </Authorized>
+                </AuthorizeView>
+                <AuthorizeView Policy="@IIGO.Services.Feature.ViewSettings">
+                    <Authorized Context="auth">
+                        <NavLink class="nav-link" href="/settings" title="Settings">
+                            <i class="bi bi-sliders" aria-hidden="true"></i><span class="nav-label">Settings</span>
+                        </NavLink>
+                    </Authorized>
+                </AuthorizeView>
+                @if (context.User.IsInRole("Administrator"))
+                {
+                    <NavLink class="nav-link" href="/plugins" title="Plugins">
+                        <i class="bi bi-puzzle" aria-hidden="true"></i><span class="nav-label">Plugins</span>
+                    </NavLink>
+                }
+                @HostLinks(NavSections.Administration)
+                <PluginNavItems Section="@NavSections.Administration" />
+            </div>
+
+            @foreach (var section in Plugins.ExtraSections)
+            {
+                <div class="nav-section">
+                    <div class="nav-section-title">@section</div>
+                    <PluginNavItems Section="@section" />
+                </div>
+            }
+        </Authorized>
+        <NotAuthorized>
+            <div class="nav-section">
+                <NavLink class="nav-link" href="Account/Login" title="Login">
+                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i><span class="nav-label">Login</span>
+                </NavLink>
+            </div>
+        </NotAuthorized>
+    </AuthorizeView>
+</nav>
+
+@code {
+    // A section with no links from the edition or plugins isn't shown
+    bool HasLinks(string section) =>
+        Host.MenuItems.Any(i => string.Equals(i.Section, section, StringComparison.OrdinalIgnoreCase))
+        || Plugins.MenuItemsFor(section).Any();
+
+    RenderFragment HostLinks(string section) => __builder =>
+    {
+        foreach (var item in Host.MenuItems
+            .Where(i => string.Equals(i.Section, section, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(i => i.Order))
+        {
+            <AuthorizeView Policy="@item.Policy" Roles="@item.Roles">
+                <Authorized Context="auth">
+                    <NavLink class="nav-link" href="@item.Href" title="@item.Title">
+                        <i class="@item.Icon" aria-hidden="true"></i><span class="nav-label">@item.Title</span>
+                    </NavLink>
+                </Authorized>
+            </AuthorizeView>
+        }
+    };
+}

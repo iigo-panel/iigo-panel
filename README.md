@@ -157,3 +157,11 @@ Notes:
 - Scheduled tasks are the ones in Task Scheduler's root folder, picked by name. `PUT` replaces the whole task, so send back what `GET` returned with your changes; a new `name` renames it. Tasks that run as a user with a stored password need `password` on every save. Trigger `start` and `expires` are the server's local time, since schedules follow its clock; a time sent with `Z` or an offset is converted. Tasks with `"editable": false` can only be run, stopped, enabled, disabled or deleted.
 - `PUT .../settings` changes only the settings you send, as `{"settings": {"Name": "value"}, "notificationServices": ["Email"]}`. Leave out `notificationServices` to keep them. `GET .../settings` lists the setting names and the notification services you can use.
 - `GET /api/IISApi/sites` still works for existing callers. It returns the same list as `GET /api/websites` and needs `websites` read access.
+
+## Plugins
+
+A plugin is a Razor class library that references `IIGO.Core` (not `IIGO`) and targets `net10.0`. A plugin built that way runs on the Windows and Linux editions. Implement `IIGO.Plugins.IIgoPlugin`, then put the build in `Plugins\<Name>\<Name>.dll` with its static files in `Plugins\<Name>\wwwroot`. A plugin that adds a sign-in provider registers an `IIGO.Authentication.IExternalLoginHandler`.
+
+Plugins built against `IIGO` before `IIGO.Core` existed still load on Windows. `IIGO` forwards the types that moved.
+
+Shared code changes go in `IIGO.Core`, which must not use Windows-only APIs. Add migrations there with `dotnet ef migrations add <Name> --project IIGO.Core --startup-project IIGO`.

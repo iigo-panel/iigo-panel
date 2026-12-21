@@ -55,11 +55,12 @@ namespace IIGO.Services
             ArgumentNullException.ThrowIfNull(domain);
             ArgumentNullException.ThrowIfNull(path);
 
-            if (!path.StartsWith("~\\"))
+            // "~\Data\cpdata.db" or "~/Data/cpdata.db", relative to the app folder
+            if (!path.StartsWith("~\\") && !path.StartsWith("~/"))
                 return path;
 
-            string p =  Path.Combine(domain.BaseDirectory, path.Replace("~\\", ""));
-            return p;
+            var relative = path[2..].Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+            return Path.Combine(domain.BaseDirectory, relative);
         }
     }
 }

@@ -1,4 +1,3 @@
-using IISManager;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -24,16 +23,23 @@ namespace IIGO.Api
         /// </summary>
         protected ObjectResult Failed(Exception ex, string action)
         {
+            // The edition's own exceptions first, such as an app pool that doesn't exist
+            foreach (var mapper in HttpContext.RequestServices.GetServices<IApiExceptionMapper>())
+            {
+                var mapped = mapper.Map(ex);
+                if (mapped == null)
+                    continue;
+
+                if (mapped.Value.Log)
+                    Logger.LogError(ex, "API error: {Action}", action);
+                return Problem(statusCode: mapped.Value.StatusCode, detail: ex.Message);
+            }
+
             switch (ex)
             {
-                case AppPoolNotFoundException:
-                // IISWrapper's "Application /x not found" and "Binding ... not found"
+                // "Application /x not found" and "Binding ... not found"
                 case InvalidOperationException when ex.InnerException is null && ex.Message.EndsWith("not found", StringComparison.OrdinalIgnoreCase):
                     return Problem(statusCode: StatusCodes.Status404NotFound, detail: ex.Message);
-                // The panel's account can't change scheduled tasks; the message names the account
-                case IIGO.Services.TaskSchedulerAccessException:
-                    Logger.LogError(ex, "API error: {Action}", action);
-                    return Problem(statusCode: StatusCodes.Status500InternalServerError, detail: ex.Message);
                 case ArgumentException:
                 case FormatException:
                     return Problem(statusCode: StatusCodes.Status400BadRequest, detail: ex.Message);
@@ -48,5 +54,15 @@ namespace IIGO.Api
         protected ObjectResult NotFoundProblem(string detail) => Problem(statusCode: StatusCodes.Status404NotFound, detail: detail);
 
         protected ObjectResult ConflictProblem(string detail) => Problem(statusCode: StatusCodes.Status409Conflict, detail: detail);
+    }
+
+    /// <summary>
+    /// Turns an edition's own exceptions into API responses. The API answers with the status code and the exception's
+    /// message. Register as many as needed; the first that maps an exception wins.
+    /// </summary>
+    public interface IApiExceptionMapper
+    {
+        /// <summary>The status code, and whether to log the exception, or null to leave it to the next mapper</summary>
+        (int StatusCode, bool Log)? Map(Exception exception);
     }
 }
