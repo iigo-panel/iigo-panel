@@ -1,8 +1,11 @@
 ﻿@using IIGO.Components.Account.Shared
 @using IIGO.Plugins
+@using IIGO.Hosting
 @inject PluginRegistry Plugins
+@inject IigoHostOptions Host
 
-<Router AppAssembly="typeof(Program).Assembly" AdditionalAssemblies="Plugins.Assemblies">
+@* The shared pages live in IIGO.Core, the edition's own pages in the host, and plugin pages in their assemblies *@
+<Router AppAssembly="typeof(Routes).Assembly" AdditionalAssemblies="[Host.HostAssembly, .. Plugins.Assemblies]">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
             <NotAuthorized>

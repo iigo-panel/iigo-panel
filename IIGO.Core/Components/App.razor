@@ -1,4 +1,5 @@
 ﻿@inject IIGO.Plugins.PluginRegistry Plugins
+@inject IIGO.Hosting.IigoHostOptions Host
 <!DOCTYPE html>
 <html lang="en">
 
@@ -12,7 +13,8 @@
     <link href="_content/Blazor.Bootstrap/blazor.bootstrap.css" rel="stylesheet" />
     <ImportMap />
     <link rel="stylesheet" href="css/app.css" />
-    <link rel="stylesheet" href="IIGO.styles.css" />
+    @* The host's scoped CSS bundle, which imports IIGO.Core's *@
+    <link rel="stylesheet" href="@($"{Host.HostAssembly.GetName().Name}.styles.css")" />
     @foreach (var stylesheet in Plugins.Stylesheets)
     {
         <link rel="stylesheet" href="@stylesheet" />

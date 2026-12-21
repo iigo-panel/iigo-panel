@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     IIGO Panel Configuration: sets the panel's Kestrel HTTPS endpoint and certificate in appsettings.json and
@@ -18,7 +18,7 @@
     <AssemblyName>IIGO.Config</AssemblyName>
     <RootNamespace>IIGO.Config</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\IIGO\wwwroot\favicon.ico</ApplicationIcon>
+    <ApplicationIcon>..\IIGO.Core\wwwroot\favicon.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <Product>IIGO Panel</Product>
     <AssemblyTitle>IIGO Panel Configuration</AssemblyTitle>

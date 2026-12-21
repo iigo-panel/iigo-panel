@@ -26,13 +26,13 @@ namespace IIGO.Plugins
         static bool resolvingHooked;
 
         public static PluginRegistry Load(IServiceCollection services, IConfiguration configuration, IHostEnvironment environment,
-            string connectionString)
+            string connectionString, IReadOnlyList<string> hostFeatures)
         {
             var messages = new List<PluginLoadMessage>();
             var plugins = new List<LoadedPlugin>();
             var menuItems = new List<NavMenuItem>();
-            var featureGroups = new List<FeatureGroup> { new(PluginRegistry.CoreFeatureGroup, Feature.All) };
-            var knownFeatures = new HashSet<string>(Feature.All, StringComparer.OrdinalIgnoreCase);
+            var featureGroups = new List<FeatureGroup> { new(PluginRegistry.CoreFeatureGroup, hostFeatures) };
+            var knownFeatures = new HashSet<string>(hostFeatures, StringComparer.OrdinalIgnoreCase);
             var stylesheets = new List<string>();
             var staticRoots = new List<PluginStaticFiles>();
 
@@ -161,7 +161,7 @@ namespace IIGO.Plugins
         {
             var found = new List<string>();
 
-            var pluginsDirectory = AppDomain.CurrentDomain.MapPath(configuration["Plugins:Directory"] ?? "~\\Plugins");
+            var pluginsDirectory = AppDomain.CurrentDomain.MapPath(configuration["Plugins:Directory"] ?? "~/Plugins");
             if (Directory.Exists(pluginsDirectory))
             {
                 foreach (var directory in Directory.GetDirectories(pluginsDirectory).Order(StringComparer.OrdinalIgnoreCase))

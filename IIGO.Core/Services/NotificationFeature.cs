@@ -7,5 +7,7 @@ namespace IIGO.Services
     {
         public const string AppPoolMonitor = "AppPoolMonitor";
         public const string CertificateMonitor = "CertificateMonitor";
+        // Linux edition
+        public const string BackendMonitor = "BackendMonitor";
     }
 }

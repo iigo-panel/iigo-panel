@@ -7,6 +7,7 @@
 @inject UserManager<ApplicationUser> userManager
 @inject ConfigurationService configService
 @inject AuditLogService Audit
+@inject IIGO.Hosting.IigoHostOptions Host
 @attribute [Authorize(Policy = Feature.ViewSettings)]
 @rendermode InteractiveServer
 
@@ -37,12 +38,12 @@
     </div>
 </div>
 
-<h2 class="h6 text-body-secondary mt-4 mb-3">Certificates</h2>
-<div class="row g-3">
-    <div class="col-xl-6">
-        <MonitorSettings Title="simple-acme" Subtitle="Requests certificates from a website's page. simple-acme must already be set up on this server." Settings="CertificateIssuanceSettings.Settings" ReadOnly="!isAdmin" />
-    </div>
-</div>
+@* The edition's own settings, such as certificate requests *@
+@foreach (var section in Host.SettingsSections)
+{
+    <h2 class="h6 text-body-secondary mt-4 mb-3">@section.Heading</h2>
+    <DynamicComponent Type="section.Component" Parameters="@(new Dictionary<string, object> { ["ReadOnly"] = !isAdmin })" />
+}
 
 <h2 class="h6 text-body-secondary mt-4 mb-3">Email</h2>
 <div class="row g-3">

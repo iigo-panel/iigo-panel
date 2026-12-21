@@ -1,0 +1,14 @@
+@using IIGO.Services
+
+@* Shown under Certificates on the Settings page *@
+<div class="row g-3">
+    <div class="col-xl-6">
+        <MonitorSettings Title="simple-acme" Subtitle="Requests certificates from a website's page. simple-acme must already be set up on this server." Settings="CertificateIssuanceSettings.Settings" ReadOnly="ReadOnly" />
+    </div>
+</div>
+
+@code {
+    /// <summary>True for users who may view the settings but not change them</summary>
+    [Parameter]
+    public bool ReadOnly { get; set; }
+}

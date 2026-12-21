@@ -8,6 +8,10 @@ namespace IIGO.Services
         public const string ViewAppPools = "ViewAppPools";
         public const string EditAppPools = "EditAppPools";
         public const string CreateAppPools = "CreateAppPools";
+        // Linux edition: site backends (systemd services and PHP-FPM pools), which take the place of app pools
+        public const string ViewBackends = "ViewBackends";
+        public const string EditBackends = "EditBackends";
+        public const string CreateBackends = "CreateBackends";
         public const string ViewFirewallRules = "ViewFirewallRules";
         public const string EditFirewallRules = "EditFirewallRules";
         public const string ViewScheduledTasks = "ViewScheduledTasks";
@@ -24,6 +28,10 @@ namespace IIGO.Services
         // System status and the process list, which shows every process's command line
         public const string ViewSystemStatus = "ViewSystemStatus";
 
+        /// <summary>
+        /// The features of the Windows edition, kept for plugins built before editions existed. Each edition passes
+        /// its own list to the panel (IigoHostOptions.Features); the panel's policies come from that list, not this one.
+        /// </summary>
         public static readonly IReadOnlyList<string> All =
         [
             ViewWebsites, EditWebsites, CreateWebsites,

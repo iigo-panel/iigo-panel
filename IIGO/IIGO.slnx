@@ -1,6 +1,7 @@
-<Solution>
+﻿<Solution>
   <Project Path="../Microsoft.Web.Administration/Microsoft.Web.Administration.csproj" />
   <Project Path="../Microsoft.Web.Configuration.AppHostFileProvider/Microsoft.Web.Configuration.AppHostFileProvider.csproj" />
+  <Project Path="../IIGO.Core/IIGO.Core.csproj" />
   <Project Path="IIGO.csproj" />
   <Project Path="../IIGO.Config/IIGO.Config.csproj" />
   <!-- Publishing the panel for the MSI is slow, so the installer only builds in Release.
