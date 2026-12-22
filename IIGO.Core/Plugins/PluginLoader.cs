@@ -1,4 +1,5 @@
 using IIGO.Services;
+using Microsoft.Data.Sqlite;
 using Semver;
 using System.Reflection;
 using System.Runtime.Loader;
@@ -92,6 +93,7 @@ namespace IIGO.Plugins
                         Configuration = configuration,
                         Environment = environment,
                         ConnectionString = connectionString,
+                        DataDirectory = Path.GetDirectoryName(new SqliteConnectionStringBuilder(connectionString).DataSource)!,
                         PluginDirectory = directory
                     };
 
@@ -106,10 +108,11 @@ namespace IIGO.Plugins
                         pluginServices.Add(descriptor);
                     try
                     {
+                        // First, so a plugin knows its environment before it's asked what it adds
+                        plugin.ConfigureServices(pluginServices, context);
                         pluginMenu = plugin.MenuItems.ToList();
                         pluginFeatures = plugin.Features.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                         pluginStylesheets = plugin.Stylesheets.ToList();
-                        plugin.ConfigureServices(pluginServices, context);
                     }
                     catch (Exception ex)
                     {
