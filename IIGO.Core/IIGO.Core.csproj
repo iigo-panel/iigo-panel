@@ -19,8 +19,8 @@
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <!-- Serves wwwroot at the site root (css/app.css, favicon.ico), the addresses it had in IIGO, instead of _content/IIGO.Core -->
     <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
-    <AssemblyVersion>1.0.3.0</AssemblyVersion>
-    <Version>1.0.3</Version>
+    <AssemblyVersion>1.0.4.0</AssemblyVersion>
+    <Version>1.0.4</Version>
   </PropertyGroup>
 
   <ItemGroup>
