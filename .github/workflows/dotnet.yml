@@ -1,4 +1,5 @@
-# This workflow will build a .NET project
+# This workflow will build a .NET project. A v* tag also publishes a release with the installer, and a zip of the
+# published panel and configuration program. The tag must match the version in IIGO.csproj.
 # For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
 
 name: .NET
@@ -6,8 +7,12 @@ name: .NET
 on:
   push:
     branches: [ "master" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "master" ]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -16,6 +21,20 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
+    - name: Check the tag matches the project version
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: |
+        $version = $env:GITHUB_REF_NAME.Substring(1)
+        $project = ([xml](Get-Content IIGO\IIGO.csproj -Raw)).Project.PropertyGroup
+        $projectVersion = "$($project.Version)".Trim()
+        $assemblyVersion = "$($project.AssemblyVersion)".Trim()
+        if ($projectVersion -ne $version) {
+          throw "Tag $env:GITHUB_REF_NAME does not match <Version> $projectVersion in IIGO.csproj"
+        }
+        # The MSI takes its version from the assembly version, which has no pre-release part
+        if ($assemblyVersion -ne "$(($version -split '-')[0]).0") {
+          throw "Tag $env:GITHUB_REF_NAME does not match <AssemblyVersion> $assemblyVersion in IIGO.csproj"
+        }
     - name: Add msbuild to PATH
       uses: microsoft/setup-msbuild@v3
     - name: Setup .NET
@@ -33,3 +52,41 @@ jobs:
       with:
         name: IIGO Panel installer
         path: IIGO.Installer\bin\Release\*.msi
+    # The installer build publishes the panel and the configuration program, so the zip holds the same build as the MSI
+    - name: Package the release
+      if: startsWith(github.ref, 'refs/tags/v')
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $version = $env:GITHUB_REF_NAME.Substring(1)
+        New-Item -ItemType Directory dist | Out-Null
+        Copy-Item 'IIGO.Installer\bin\Release\IIGO Panel.msi' "dist\IIGOPanel_$version.msi"
+        $files = 'IIGO.Installer\obj\publish\Release\*', 'IIGO.Installer\obj\publish-config\Release\IIGO.Config.exe'
+        Compress-Archive -Path $files -DestinationPath "dist\IIGOPanel_$version.zip"
+    - name: Upload release files
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: actions/upload-artifact@v7
+      with:
+        name: release
+        path: dist\*
+        if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: release
+        path: dist
+    - name: Publish the release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        flags=()
+        if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+        gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.msi \
+          --verify-tag --title "$GITHUB_REF_NAME" --generate-notes "${flags[@]}"

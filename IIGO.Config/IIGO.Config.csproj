@@ -22,8 +22,8 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <Product>IIGO Panel</Product>
     <AssemblyTitle>IIGO Panel Configuration</AssemblyTitle>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <Version>1.0.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <Version>1.1.0</Version>
   </PropertyGroup>
 
   <!-- Used when the installer publishes it -->
