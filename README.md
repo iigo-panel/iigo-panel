@@ -160,7 +160,7 @@ Notes:
 
 ## Plugins
 
-A plugin is a Razor class library that references `IIGO.Core` (not `IIGO`) and targets `net10.0`. A plugin built that way runs on the Windows and Linux editions. Implement `IIGO.Plugins.IIgoPlugin`, then put the build in `Plugins\<Name>\<Name>.dll` with its static files in `Plugins\<Name>\wwwroot`. A plugin that adds a sign-in provider registers an `IIGO.Authentication.IExternalLoginHandler`.
+A plugin is a Razor class library that references `IIGO.Core` (not `IIGO`) and targets `net10.0`. A plugin built that way runs on the Windows and Linux editions. Implement `IIGO.Plugins.IIgoPlugin`, then put the build in `Plugins\<Name>\<Name>.dll` with its static files in `Plugins\<Name>\wwwroot`. A plugin that adds a sign-in provider registers an `IIGO.Authentication.IExternalLoginHandler`. A plugin that keeps its own files puts them in `PluginContext.DataDirectory`, which updates leave alone.
 
 Plugins built against `IIGO` before `IIGO.Core` existed still load on Windows. `IIGO` forwards the types that moved.
 

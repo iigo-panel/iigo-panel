@@ -25,6 +25,7 @@ namespace IIGO.Plugins
         /// <summary>
         /// Called before the app is built. Register services, hosted services, DbContexts and authentication schemes here.
         /// The panel's own services are already registered. Adding is supported; removing or replacing them is not.
+        /// The panel reads <see cref="MenuItems"/>, <see cref="Features"/> and <see cref="Stylesheets"/> once, right after this.
         /// </summary>
         void ConfigureServices(IServiceCollection services, PluginContext context) { }
 
