@@ -12,6 +12,11 @@
     <InstallerPlatform>x64</InstallerPlatform>
     <!-- Same folder whether built from the solution (Platform=x64) or on its own -->
     <OutputPath>bin\$(Configuration)\</OutputPath>
+    <!--
+      WiX hard-links the MSI in bin to the one in obj, and the next build rewrites the obj file in place. A copy that
+      was renamed in bin (say to IIGOPanel_1.0.1.msi) would silently become the new build. A real copy prevents that.
+    -->
+    <CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>false</CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>
     <PanelProject>$(MSBuildThisFileDirectory)..\IIGO\IIGO.csproj</PanelProject>
     <PanelPublishDir>$(MSBuildThisFileDirectory)obj\publish\$(Configuration)\</PanelPublishDir>
     <PanelPublishProperties>Configuration=$(Configuration);RuntimeIdentifier=win-x64;SelfContained=true;PublishDir=$(PanelPublishDir)</PanelPublishProperties>

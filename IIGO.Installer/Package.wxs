@@ -153,6 +153,8 @@
     -->
     <UI>
       <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+      <!-- Progress and error messages. Without them the progress page shows raw placeholders such as "File: [1]". -->
+      <UIRef Id="WixUI_ErrorProgressText" />
       <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchConfig"
                Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
     </UI>
