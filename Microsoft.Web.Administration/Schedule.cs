@@ -20,8 +20,8 @@ namespace Microsoft.Web.Administration
 
         public TimeSpan Time
         {
-            get { return (TimeSpan)this["time"]; }
-            set { this["time"] = value; }
+            get { return (TimeSpan)this["value"]; }
+            set { this["value"] = value; }
         }
     }
 }
