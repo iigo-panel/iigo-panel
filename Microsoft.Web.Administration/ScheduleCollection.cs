@@ -20,7 +20,7 @@ namespace Microsoft.Web.Administration
             {
                 foreach (ConfigurationElement node in (ConfigurationElementCollection)element)
                 {
-                    InternalAdd(new Schedule(node));
+                    InternalAdd(new Schedule(node, this));
                 }
             }
         }
