@@ -15,6 +15,8 @@ namespace IIGO.Services
         public const string ViewFirewallRules = "ViewFirewallRules";
         public const string EditFirewallRules = "EditFirewallRules";
         public const string ViewScheduledTasks = "ViewScheduledTasks";
+        // Running, ending, enabling, disabling and deleting only; adding and changing tasks is limited to the
+        // Administrator role, since a task can run any program as SYSTEM
         public const string EditScheduledTasks = "EditScheduledTasks";
         public const string ViewServices = "ViewServices";
         // Starting and restarting only; adding, editing, deleting and stopping services is limited to the Administrator role

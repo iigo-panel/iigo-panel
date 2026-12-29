@@ -42,6 +42,9 @@ namespace IIGO.Config
             numPort = new NumericUpDown();
             lblUrl = new Label();
             lblUrlValue = new Label();
+            lblAllowedHosts = new Label();
+            txtAllowedHosts = new TextBox();
+            lblAllowedHostsNote = new Label();
             grpCertificate = new GroupBox();
             tblCertificate = new TableLayoutPanel();
             rdoStore = new RadioButton();
@@ -175,9 +178,14 @@ namespace IIGO.Config
             tblEndpoint.Controls.Add(numPort, 1, 2);
             tblEndpoint.Controls.Add(lblUrl, 0, 3);
             tblEndpoint.Controls.Add(lblUrlValue, 1, 3);
+            tblEndpoint.Controls.Add(lblAllowedHosts, 0, 4);
+            tblEndpoint.Controls.Add(txtAllowedHosts, 1, 4);
+            tblEndpoint.Controls.Add(lblAllowedHostsNote, 1, 5);
             tblEndpoint.Dock = DockStyle.Fill;
             tblEndpoint.Name = "tblEndpoint";
-            tblEndpoint.RowCount = 4;
+            tblEndpoint.RowCount = 6;
+            tblEndpoint.RowStyles.Add(new RowStyle());
+            tblEndpoint.RowStyles.Add(new RowStyle());
             tblEndpoint.RowStyles.Add(new RowStyle());
             tblEndpoint.RowStyles.Add(new RowStyle());
             tblEndpoint.RowStyles.Add(new RowStyle());
@@ -242,6 +250,30 @@ namespace IIGO.Config
             lblUrlValue.Font = new Font(Font, FontStyle.Bold);
             lblUrlValue.Name = "lblUrlValue";
             lblUrlValue.TabIndex = 5;
+            //
+            // lblAllowedHosts
+            //
+            lblAllowedHosts.Anchor = AnchorStyles.Left;
+            lblAllowedHosts.AutoSize = true;
+            lblAllowedHosts.Name = "lblAllowedHosts";
+            lblAllowedHosts.TabIndex = 6;
+            lblAllowedHosts.Text = "Host &names:";
+            //
+            // txtAllowedHosts
+            //
+            txtAllowedHosts.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            txtAllowedHosts.Name = "txtAllowedHosts";
+            txtAllowedHosts.TabIndex = 7;
+            txtAllowedHosts.TextChanged += Endpoint_Changed;
+            //
+            // lblAllowedHostsNote
+            //
+            lblAllowedHostsNote.AutoSize = true;
+            lblAllowedHostsNote.ForeColor = SystemColors.GrayText;
+            lblAllowedHostsNote.MaximumSize = new Size(480, 0);
+            lblAllowedHostsNote.Name = "lblAllowedHostsNote";
+            lblAllowedHostsNote.TabIndex = 8;
+            lblAllowedHostsNote.Text = "The names the panel answers to, e.g. panel.example.com;localhost. Leave blank to answer to any name. With names listed, the panel refuses requests made by IP address or any other name.";
             //
             // grpCertificate
             //
@@ -414,7 +446,7 @@ namespace IIGO.Config
             lblPasswordNote.MaximumSize = new Size(480, 0);
             lblPasswordNote.Name = "lblPasswordNote";
             lblPasswordNote.TabIndex = 13;
-            lblPasswordNote.Text = "The password is saved in appsettings.json as plain text, where any local user can read it. A certificate from the store is safer.";
+            lblPasswordNote.Text = "The password is saved in appsettings.json as plain text. Saving limits that file and its backup to SYSTEM and Administrators. A certificate from the store is safer.";
             //
             // grpService
             //
@@ -597,6 +629,9 @@ namespace IIGO.Config
         private NumericUpDown numPort;
         private Label lblUrl;
         private Label lblUrlValue;
+        private Label lblAllowedHosts;
+        private TextBox txtAllowedHosts;
+        private Label lblAllowedHostsNote;
         private GroupBox grpCertificate;
         private TableLayoutPanel tblCertificate;
         private RadioButton rdoStore;

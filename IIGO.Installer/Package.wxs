@@ -57,6 +57,7 @@
       <ComponentRef Id="PanelService" />
       <ComponentRef Id="PanelSettings" />
       <ComponentRef Id="ConfigTool" />
+      <ComponentRef Id="InstallFolderPermissions" />
       <ComponentRef Id="DataFolder" />
       <ComponentRef Id="PluginsFolder" />
       <ComponentRef Id="InstallFolderRegistry" />
@@ -113,6 +114,19 @@
                   WorkingDirectory="INSTALLFOLDER"
                   Advertise="no" />
       </File>
+    </Component>
+
+    <!--
+      The service runs as LocalSystem and loads every DLL in this folder, and appsettings.json can name plugins to
+      load, so only SYSTEM and Administrators may write here. Program Files already works that way, but a folder
+      picked elsewhere (D:\IIGO, say) would otherwise inherit whatever its drive allows, often write access for every
+      local account. Users keep read access so the Start menu shortcut can start the configuration program.
+      Data and Plugins below set their own permissions and don't inherit these.
+    -->
+    <Component Id="InstallFolderPermissions" Directory="INSTALLFOLDER" Guid="E945A949-4DA1-41EE-964E-3E52E927D518">
+      <CreateFolder>
+        <PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)" />
+      </CreateFolder>
     </Component>
 
     <!--

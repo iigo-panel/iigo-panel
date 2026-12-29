@@ -2,6 +2,8 @@ using Microsoft.Win32;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using System.Dynamic;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace IIGO.Config
 {
@@ -26,6 +28,12 @@ namespace IIGO.Config
         public bool AllowInvalid { get; set; }
         public string FilePath { get; set; } = "";
         public string FilePassword { get; set; } = "";
+
+        /// <summary>
+        /// The top-level AllowedHosts setting: the host names the panel answers to, separated by semicolons.
+        /// * answers to any name. Kept here so it loads, saves and compares with the rest of the form.
+        /// </summary>
+        public string AllowedHosts { get; set; } = "*";
 
         public string Url => $"https://{FormatHost(Host)}:{Port}";
 
@@ -115,6 +123,8 @@ namespace IIGO.Config
                 ?? throw new InvalidDataException($"{path} is empty.");
 
             var endpoint = new HttpsEndpoint();
+            if (GetString(root, "AllowedHosts") is { Length: > 0 } allowedHosts)
+                endpoint.AllowedHosts = allowedHosts;
             var name = DefaultEndpointName;
             var found = false;
 
@@ -227,18 +237,64 @@ namespace IIGO.Config
                     certificate["Password"] = endpoint.FilePassword;
             }
             Set(settings, "Certificate", certificate);
+            Set(root, "AllowedHosts", endpoint.AllowedHosts.Length > 0 ? endpoint.AllowedHosts : "*");
 
             var json = JsonConvert.SerializeObject(root, SerializerSettings);
+
+            // A .pfx password is plain text in this file, and the file it replaces (kept as the backup) may hold
+            // one too. Either way, only SYSTEM and Administrators may read the files from here on. The service
+            // runs as LocalSystem and this program runs elevated, so nothing else needs them.
+            var holdsPassword = endpoint.Source == CertificateSource.File && endpoint.FilePassword.Length > 0;
+            var backup = Path + ".bak";
+            var restrict = holdsPassword || Endpoint.FilePassword.Length > 0 || (File.Exists(backup) && IsRestricted(backup));
 
             // Write a new file and swap it in, so a failure part way never leaves a broken appsettings.json.
             // ReplaceFile keeps the original file's permissions.
             var temp = Path + ".tmp";
+            if (restrict)
+            {
+                // Made empty and locked down before the password goes in. Writing keeps the permissions.
+                File.WriteAllText(temp, "");
+                RestrictToAdministrators(temp);
+            }
             File.WriteAllText(temp, json);
+
             if (File.Exists(Path))
-                File.Replace(temp, Path, Path + ".bak");
+            {
+                if (restrict)
+                    RestrictToAdministrators(Path);
+                File.Replace(temp, Path, backup);
+            }
             else
+            {
                 File.Move(temp, Path);
+            }
+
+            if (restrict)
+            {
+                RestrictToAdministrators(Path);
+                if (File.Exists(backup))
+                    RestrictToAdministrators(backup);
+            }
         }
+
+        /// <summary>
+        /// Gives the file its own permissions: full control for SYSTEM and Administrators, nothing for anyone else
+        /// </summary>
+        private static void RestrictToAdministrators(string path)
+        {
+            var security = new FileSecurity();
+            security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            foreach (var sid in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
+                security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid, null), FileSystemRights.FullControl, AccessControlType.Allow));
+            new FileInfo(path).SetAccessControl(security);
+        }
+
+        /// <summary>
+        /// True when the file no longer takes its permissions from its folder, as after RestrictToAdministrators
+        /// </summary>
+        private static bool IsRestricted(string path) =>
+            new FileInfo(path).GetAccessControl(AccessControlSections.Access).AreAccessRulesProtected;
 
         private static string? FindKey(IDictionary<string, object?> parent, string name) =>
             parent.Keys.FirstOrDefault(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase));

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace IIGO.Services
 {
-    public class UserManagementService(UserManager<ApplicationUser> userManager, ApplicationDbContext context)
+    public class UserManagementService(UserManager<ApplicationUser> userManager, ApplicationDbContext context, InitialPasswordFile initialPasswords)
     {
         public const string AdministratorRole = "Administrator";
 
@@ -88,7 +88,17 @@ namespace IIGO.Services
 
             var toAdd = selected.Except(current).ToList();
             if (toAdd.Count > 0)
-                return await userManager.AddToRolesAsync(user, toAdd);
+            {
+                var result = await userManager.AddToRolesAsync(user, toAdd);
+                if (!result.Succeeded)
+                    return result;
+            }
+
+            // Identity doesn't end a user's sign-ins when their roles change, and a page they have open keeps the
+            // roles it started with. A new security stamp signs them out everywhere within a minute
+            // (IigoCore.SignInValidationInterval), so they sign in again with the new roles.
+            if (toRemove.Count > 0 || toAdd.Count > 0)
+                return await userManager.UpdateSecurityStampAsync(user);
 
             return IdentityResult.Success;
         }
@@ -98,7 +108,10 @@ namespace IIGO.Services
             if (await IsLastActiveAdminAsync(user))
                 return IdentityResult.Failed(LastAdminError);
 
-            return await userManager.DeleteAsync(user);
+            var result = await userManager.DeleteAsync(user);
+            if (result.Succeeded)
+                await initialPasswords.PruneAsync(userManager);
+            return result;
         }
 
         public async Task<IdentityResult> DisableMfaAsync(ApplicationUser user)
@@ -119,7 +132,10 @@ namespace IIGO.Services
         public async Task<IdentityResult> ResetPasswordAsync(ApplicationUser user, string newPassword)
         {
             var token = await userManager.GeneratePasswordResetTokenAsync(user);
-            return await userManager.ResetPasswordAsync(user, token, newPassword);
+            var result = await userManager.ResetPasswordAsync(user, token, newPassword);
+            if (result.Succeeded)
+                await initialPasswords.PruneAsync(userManager);
+            return result;
         }
 
         public async Task<bool> IsLastActiveAdminAsync(ApplicationUser user)

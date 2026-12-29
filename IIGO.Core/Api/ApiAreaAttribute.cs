@@ -22,4 +22,13 @@ namespace IIGO.Api
     {
         public ApiAccess Access { get; } = access;
     }
+
+    /// <summary>
+    /// Marks an action that only a full-access key may call, whatever access the key has to the controller's area.
+    /// For actions that amount to administrator rights, such as saving a scheduled task, which can run any program as SYSTEM.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    public class ApiFullAccessAttribute : Attribute
+    {
+    }
 }

@@ -49,7 +49,12 @@ namespace IIGO.Api
             }
         }
 
+        /// <summary>
+        /// Adds a task. Needs a full-access key: a task runs any program as any account, SYSTEM included, so adding
+        /// or changing one is as good as being an administrator.
+        /// </summary>
         [HttpPost]
+        [ApiFullAccess]
         public ActionResult<ScheduledTaskDto> AddTask([FromBody] ScheduledTaskModel model)
         {
             var name = model.Name.Trim();
@@ -70,8 +75,10 @@ namespace IIGO.Api
         /// Replaces every setting of the task with the body. A different name in the body renames the task. Triggers and
         /// actions are matched to the current ones by position, so settings the API doesn't show, such as random delays, are kept.
         /// Tasks with "editable": false can only be run, stopped, enabled, disabled or deleted.
+        /// Needs a full-access key, like adding a task.
         /// </summary>
         [HttpPut("{name}")]
+        [ApiFullAccess]
         public ActionResult<ScheduledTaskDto> UpdateTask(string name, [FromBody] ScheduledTaskModel model)
         {
             try

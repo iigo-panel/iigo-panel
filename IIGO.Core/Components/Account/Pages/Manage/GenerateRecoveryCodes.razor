@@ -17,6 +17,7 @@
 }
 else
 {
+    <StatusMessage Message="@message" />
     <h2 class="h5 mb-3">Generate two-factor authentication (2FA) recovery codes</h2>
     <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
         <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
@@ -36,6 +37,10 @@ else
     <div>
         <form @formname="generate-recovery-codes" @onsubmit="OnSubmitAsync" method="post">
             <AntiforgeryToken />
+            @if (needsPassword)
+            {
+                <CurrentPasswordField />
+            }
             <button class="btn btn-danger" type="submit">Generate Recovery Codes</button>
         </form>
     </div>
@@ -45,13 +50,18 @@ else
     private string? message;
     private ApplicationUser user = default!;
     private IEnumerable<string>? recoveryCodes;
+    private bool needsPassword;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
+    [SupplyParameterFromForm]
+    private string? CurrentPassword { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         user = await UserAccessor.GetRequiredUserAsync(HttpContext);
+        needsPassword = await PasswordConfirmation.IsNeededAsync(UserManager, user);
 
         var isTwoFactorEnabled = await UserManager.GetTwoFactorEnabledAsync(user);
         if (!isTwoFactorEnabled)
@@ -62,6 +72,14 @@ else
 
     private async Task OnSubmitAsync()
     {
+        // New codes replace the old ones and get past the authenticator, so they need the password too
+        if (!await PasswordConfirmation.CheckAsync(UserManager, user, CurrentPassword))
+        {
+            message = PasswordConfirmation.WrongPasswordMessage;
+            await Audit.RecordAsync(IIGO.Data.AuditCategory.Account, "Generate new recovery codes", details: "Wrong password", succeeded: false);
+            return;
+        }
+
         var userId = await UserManager.GetUserIdAsync(user);
         recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
         message = "You have generated new recovery codes.";

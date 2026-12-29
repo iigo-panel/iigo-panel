@@ -77,6 +77,9 @@ namespace IIGO
 
             IigoCore.UseIigoCore(app);
 
+            // The panel runs as LocalSystem, so its folders must only be writable by administrators
+            FolderPermissionCheck.Run(app);
+
             app.Run();
         }
     }

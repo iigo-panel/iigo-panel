@@ -13,7 +13,7 @@
 
 <PageTitle>Disable two-factor authentication (2FA)</PageTitle>
 
-<StatusMessage />
+<StatusMessage Message="@message" />
 <h2 class="h5 mb-3">Disable two-factor authentication (2FA)</h2>
 
 <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
@@ -32,19 +32,29 @@
 <div>
     <form @formname="disable-2fa" @onsubmit="OnSubmitAsync" method="post">
         <AntiforgeryToken />
+        @if (needsPassword)
+        {
+            <CurrentPasswordField />
+        }
         <button class="btn btn-danger" type="submit">Disable 2FA</button>
     </form>
 </div>
 
 @code {
     private ApplicationUser user = default!;
+    private bool needsPassword;
+    private string? message;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
+    [SupplyParameterFromForm]
+    private string? CurrentPassword { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
         user = await UserAccessor.GetRequiredUserAsync(HttpContext);
+        needsPassword = await PasswordConfirmation.IsNeededAsync(UserManager, user);
 
         if (HttpMethods.IsGet(HttpContext.Request.Method) && !await UserManager.GetTwoFactorEnabledAsync(user))
         {
@@ -60,6 +70,13 @@
                 "Account/Manage/TwoFactorAuthentication",
                 "Error: 2FA is required for your account and can't be disabled.",
                 HttpContext);
+        }
+
+        if (!await PasswordConfirmation.CheckAsync(UserManager, user, CurrentPassword))
+        {
+            message = PasswordConfirmation.WrongPasswordMessage;
+            await Audit.RecordAsync(IIGO.Data.AuditCategory.Account, "Disable two-factor authentication", details: "Wrong password", succeeded: false);
+            return;
         }
 
         var disable2faResult = await UserManager.SetTwoFactorEnabledAsync(user, false);

@@ -35,7 +35,7 @@ namespace IIGO
                     OperateLabel: "Read, start, stop & recycle"),
                 new(ApiScopes.Firewall, "Firewall", "Windows Firewall rules"),
                 new(ApiScopes.IPSecurity, "IP restrictions", "Server-wide IIS allow and deny rules"),
-                new(ApiScopes.ScheduledTasks, "Scheduled tasks", "Everything also adds, changes, enables, disables and deletes tasks",
+                new(ApiScopes.ScheduledTasks, "Scheduled tasks", "Everything also enables, disables and deletes tasks. Adding and changing tasks needs a full-access key",
                     OperateLabel: "Read, run & stop"),
                 new(ApiScopes.Services, "Services", "The API can't add, change, stop or delete services",
                     OperateLabel: "Read, start & restart", HasWrite: false),
