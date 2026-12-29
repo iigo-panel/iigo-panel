@@ -42,9 +42,9 @@ jobs:
       with:
         dotnet-version: 10.0.x
     - name: Restore dependencies
-      run: dotnet restore IIGO\IIGO.slnx
+      run: dotnet restore IIGO.slnx
     - name: Build
-      run: msbuild IIGO\IIGO.slnx /verbosity:minimal
+      run: msbuild IIGO.slnx /verbosity:minimal
     - name: Build installer
       run: msbuild IIGO.Installer\IIGO.Installer.wixproj -restore /p:Configuration=Release /verbosity:minimal
     - name: Upload installer

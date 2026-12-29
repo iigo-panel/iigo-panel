@@ -4,16 +4,16 @@
 
 IIGO Panel is a self-hosted Blazor Server application (Interactive Server render mode) for managing IIS on Windows Server 2012+. It runs as a Windows Service. The Windows host targets `net10.0-windows8.0`; the shared core (`IIGO.Core`) targets `net10.0` so the Linux edition (separate `iigo-panel-linux` repo, which includes this one as a submodule) can use it.
 
-**Solution file:** `IIGO/IIGO.slnx`
+**Solution file:** `IIGO.slnx`
 
 ## Build Commands
 
 ```powershell
 # Restore dependencies
-dotnet restore IIGO\IIGO.slnx
+dotnet restore IIGO.slnx
 
 # Build (CI uses MSBuild, not dotnet build)
-msbuild IIGO\IIGO.slnx /verbosity:minimal
+msbuild IIGO.slnx /verbosity:minimal
 
 # Add an EF Core migration
 dotnet ef migrations add <MigrationName> --project IIGO.Core --startup-project IIGO
