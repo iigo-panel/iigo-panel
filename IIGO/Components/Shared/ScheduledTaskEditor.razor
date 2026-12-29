@@ -366,8 +366,10 @@
         try
         {
             var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-            if (!(await AuthorizationService.AuthorizeAsync(authState.User, Feature.EditScheduledTasks)).Succeeded)
-                throw new UnauthorizedAccessException("You don't have permission to change scheduled tasks.");
+            // A task runs any program as any account, SYSTEM included, so saving one is as good as being an
+            // administrator. The Edit Scheduled Tasks permission only covers running, ending, enabling, disabling and deleting.
+            if (!authState.User.IsInRole("Administrator"))
+                throw new UnauthorizedAccessException("Only administrators can add or change scheduled tasks.");
             var saved = ScheduledTasks.Save(model, originalName, authState.User.Identity?.Name ?? "IIGO Panel");
             await Audit.RecordActionAsync(originalName == null ? "Created scheduled task" : "Changed scheduled task", $"Task {saved.Name}",
                 originalName != null && !string.Equals(originalName, saved.Name, StringComparison.OrdinalIgnoreCase) ? $"Renamed from {originalName}" : null);

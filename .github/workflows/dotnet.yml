@@ -20,7 +20,7 @@ jobs:
     runs-on: windows-2025-vs2026
 
     steps:
-    - uses: actions/checkout@v7
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Check the tag matches the project version
       if: startsWith(github.ref, 'refs/tags/v')
       run: |
@@ -36,9 +36,9 @@ jobs:
           throw "Tag $env:GITHUB_REF_NAME does not match <AssemblyVersion> $assemblyVersion in IIGO.csproj"
         }
     - name: Add msbuild to PATH
-      uses: microsoft/setup-msbuild@v3
+      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
     - name: Setup .NET
-      uses: actions/setup-dotnet@v6
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 10.0.x
     - name: Restore dependencies
@@ -48,7 +48,7 @@ jobs:
     - name: Build installer
       run: msbuild IIGO.Installer\IIGO.Installer.wixproj -restore /p:Configuration=Release /verbosity:minimal
     - name: Upload installer
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: IIGO Panel installer
         path: IIGO.Installer\bin\Release\*.msi
@@ -64,7 +64,7 @@ jobs:
         Compress-Archive -Path $files -DestinationPath "dist\IIGOPanel_$version.zip"
     - name: Upload release files
       if: startsWith(github.ref, 'refs/tags/v')
-      uses: actions/upload-artifact@v7
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: release
         path: dist\*
@@ -77,7 +77,7 @@ jobs:
     permissions:
       contents: write
     steps:
-    - uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: release
         path: dist

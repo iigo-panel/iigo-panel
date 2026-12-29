@@ -31,6 +31,14 @@ namespace IIGO.Hosting
 
         internal delegate IMessengerService ServiceResolver(string serviceType);
 
+        static readonly RateLimitRejectionLog rejectionLog = new();
+
+        /// <summary>
+        /// How often a sign-in, and each open page, is checked against the user's record. A user who is deleted, or
+        /// whose password or roles change, is signed out within this time.
+        /// </summary>
+        internal static readonly TimeSpan SignInValidationInterval = TimeSpan.FromMinutes(1);
+
         /// <summary>
         /// Registers the shared services and loads plugins. Plugins see these registrations, but not the host
         /// services registered after this returns.
@@ -80,6 +88,7 @@ namespace IIGO.Hosting
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlite(conn.ConnectionString));
             builder.Services.AddSingleton(new CoreDatabase(conn.DataSource));
+            builder.Services.AddSingleton(services => new InitialPasswordFile(fullPath!, services.GetRequiredService<ILogger<InitialPasswordFile>>()));
 
             // Plugins add services here, and pages, menu links and permissions through the registry
             var plugins = PluginLoader.Load(builder.Services, builder.Configuration, builder.Environment, conn.ConnectionString, host.Features);
@@ -112,6 +121,11 @@ namespace IIGO.Hosting
             // how the user signed in. Keep them, so a single sign-on session still counts as one afterwards.
             builder.Services.Configure<SecurityStampValidatorOptions>(options =>
             {
+                // A sign-in is checked against the database once a minute rather than every 30, so a deleted user,
+                // a reset password or a change of roles ends or updates it within a minute. Open pages are checked
+                // just as often (IdentityRevalidatingAuthenticationStateProvider).
+                options.ValidationInterval = SignInValidationInterval;
+
                 options.OnRefreshingPrincipal = context =>
                 {
                     if (context.CurrentPrincipal?.Identity is not ClaimsIdentity current || context.NewPrincipal?.Identity is not ClaimsIdentity updated)
@@ -169,11 +183,19 @@ namespace IIGO.Hosting
                 options.OnRejected = async (context, _) =>
                 {
                     var http = context.HttpContext;
+                    var signIn = http.Request.Path.StartsWithSegments("/Account");
+
+                    // Only the first rejection from an address each minute is logged. Logging every one would make a
+                    // flood of rejected requests cost a log line and a database write each.
+                    if (!rejectionLog.ShouldLog($"{(signIn ? "account" : "api")}:{http.Connection.RemoteIpAddress}"))
+                        return;
+
                     http.RequestServices.GetRequiredService<ILogger<IigoCore>>()
-                        .LogWarning("Rate limit reached for {RemoteIp} on {Path}", http.Connection.RemoteIpAddress, http.Request.Path);
+                        .LogWarning("Rate limit reached for {RemoteIp} on {Path}. Further rejections from this address in the next minute are not logged.",
+                            http.Connection.RemoteIpAddress, http.Request.Path);
 
                     // Repeated sign-in attempts are worth seeing in the audit log; API callers over the limit are not
-                    if (http.Request.Path.StartsWithSegments("/Account"))
+                    if (signIn)
                         await http.RequestServices.GetRequiredService<AuditLogService>().RecordAsAsync(
                             AuditCategory.SignIn, "Sign-in rate limit reached", "(unknown)", AuditActorType.Anonymous,
                             target: http.Request.Path, succeeded: false);
@@ -396,21 +418,39 @@ namespace IIGO.Hosting
             return string.Join(' ', sources);
         }
 
-        const string DefaultAdminPassword = "IIGOAdmin#10";
+        // The passwords earlier versions created these users with, and printed in the README
+        const string LegacyAdminPassword = "IIGOAdmin#10";
+        const string LegacyManagerPassword = "IIGOManager#10";
 
         /// <summary>
-        /// Flags a user whose password is still the one from the README, so they have to change it at the next sign-in
+        /// Replaces a password that is still the one earlier versions printed in the README, since anyone can sign
+        /// in with it. The new one goes in the initial passwords file and has to be changed at the next sign-in.
         /// </summary>
-        private static async Task RequirePasswordChangeIfDefault(WebApplication app, UserManager<ApplicationUser> manager, string userName, string defaultPassword)
+        private static async Task ReplaceDefaultPassword(WebApplication app, UserManager<ApplicationUser> manager, InitialPasswordFile initialPasswords, string userName, string defaultPassword)
         {
             var user = await manager.FindByNameAsync(userName);
-            if (user == null || user.MustChangePassword || !await manager.CheckPasswordAsync(user, defaultPassword))
+            if (user == null || !await manager.CheckPasswordAsync(user, defaultPassword))
                 return;
+
+            // Written to the file first: a password that was set but not recorded would lock the account
+            var password = InitialPasswordFile.NewPassword();
+            if (!initialPasswords.TryAdd(userName, password))
+                return;
+
+            // Also ends any sign-in made with the old password
+            var result = await manager.ResetPasswordAsync(user, await manager.GeneratePasswordResetTokenAsync(user), password);
+            if (!result.Succeeded)
+            {
+                app.Logger.LogError(new EventId(2004), "Could not replace the default password of '{UserName}': {Errors}", userName, string.Join("; ", result.Errors.Select(e => e.Description)));
+                return;
+            }
 
             user.MustChangePassword = true;
             user.LockoutEnabled = true;
             await manager.UpdateAsync(user);
-            app.Logger.LogWarning(new EventId(2005), "User '{UserName}' still has the default password and must change it at the next sign-in.", userName);
+            app.Logger.LogWarning(new EventId(2005),
+                "User '{UserName}' still had the default password from older versions, which is public. It has been replaced. The new password is in {Path} and must be changed at the next sign-in.",
+                userName, initialPasswords.Path);
         }
 
         private static void UpdateDatabase(WebApplication app)
@@ -473,26 +513,37 @@ namespace IIGO.Hosting
                     var result = await roleManager.CreateAsync(new IdentityRole { Name = "Manager" });
                 }
 
+                var initialPasswords = scope.ServiceProvider.GetRequiredService<InitialPasswordFile>();
+
                 // The default administrator only exists on a brand new database. Deleting it later is final,
-                // and it has to pick its own password before the panel can be used.
+                // and it has to pick its own password before the panel can be used. Its first password is random
+                // and written to a file only administrators of the server can read, so nobody else can sign in first.
+                // Without the file there is no user: the next start tries again.
                 if (!await manager.Users.AnyAsync())
                 {
-                    var user = new ApplicationUser { UserName = "admin", Email = "admin@example.com", EmailConfirmed = true, MustChangePassword = true };
-                    var result = await manager.CreateAsync(user, DefaultAdminPassword);
-                    if (result.Succeeded)
+                    var password = InitialPasswordFile.NewPassword();
+                    if (initialPasswords.TryAdd("admin", password))
                     {
-                        await manager.AddToRoleAsync(user, "Administrator");
-                        app.Logger.LogWarning(new EventId(2003), "Created the default 'admin' user. The password must be changed at first sign-in.");
-                    }
-                    else
-                    {
-                        app.Logger.LogError(new EventId(2004), "Could not create the default 'admin' user: {Errors}", string.Join("; ", result.Errors.Select(e => e.Description)));
+                        var user = new ApplicationUser { UserName = "admin", Email = "admin@example.com", EmailConfirmed = true, MustChangePassword = true };
+                        var result = await manager.CreateAsync(user, password);
+                        if (result.Succeeded)
+                        {
+                            await manager.AddToRoleAsync(user, "Administrator");
+                            app.Logger.LogWarning(new EventId(2003), "Created the 'admin' user. Its password is in {Path} and must be changed at first sign-in.", initialPasswords.Path);
+                        }
+                        else
+                        {
+                            app.Logger.LogError(new EventId(2004), "Could not create the default 'admin' user: {Errors}", string.Join("; ", result.Errors.Select(e => e.Description)));
+                        }
                     }
                 }
 
                 // Databases from earlier versions may still hold the documented default passwords
-                await RequirePasswordChangeIfDefault(app, manager, "admin", DefaultAdminPassword);
-                await RequirePasswordChangeIfDefault(app, manager, "manager", "IIGOManager#10");
+                await ReplaceDefaultPassword(app, manager, initialPasswords, "admin", LegacyAdminPassword);
+                await ReplaceDefaultPassword(app, manager, initialPasswords, "manager", LegacyManagerPassword);
+
+                // Clears out passwords that were changed while the file couldn't be updated
+                await initialPasswords.PruneAsync(manager);
 
                 // Seed default Manager role permissions
                 var managerRole = await roleManager.FindByNameAsync("Manager");

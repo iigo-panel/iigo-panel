@@ -29,7 +29,10 @@ namespace IIGO.Api
                 context.HttpContext.Items[KeyNameItem] = apiKey.Name;
 
                 // The most specific area wins: class attributes come before action attributes in the metadata
-                var area = context.ActionDescriptor.EndpointMetadata.OfType<ApiAreaAttribute>().LastOrDefault()?.Area;
+                // An action marked ApiFullAccess has no area, so only a full-access key gets through
+                var area = context.ActionDescriptor.EndpointMetadata.OfType<ApiFullAccessAttribute>().Any()
+                    ? null
+                    : context.ActionDescriptor.EndpointMetadata.OfType<ApiAreaAttribute>().LastOrDefault()?.Area;
                 var method = context.HttpContext.Request.Method;
                 var needed = context.ActionDescriptor.EndpointMetadata.OfType<ApiAccessLevelAttribute>().LastOrDefault()?.Access
                     ?? (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method)

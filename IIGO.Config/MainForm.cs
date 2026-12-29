@@ -94,6 +94,7 @@ namespace IIGO.Config
 
                 cboHost.Text = endpoint.Host;
                 numPort.Value = Math.Clamp(endpoint.Port, (int)numPort.Minimum, (int)numPort.Maximum);
+                txtAllowedHosts.Text = endpoint.AllowedHosts.Trim() == "*" ? "" : endpoint.AllowedHosts;
 
                 cboStore.Items.Clear();
                 cboStore.Items.Add(new StoreOption("My", "Personal (My)"));
@@ -180,8 +181,19 @@ namespace IIGO.Config
             StoreLocation = "LocalMachine",
             AllowInvalid = chkAllowInvalid.Checked,
             FilePath = txtPfxPath.Text.Trim(),
-            FilePassword = txtPassword.Text
+            FilePassword = txtPassword.Text,
+            AllowedHosts = NormalizeAllowedHosts(txtAllowedHosts.Text)
         };
+
+        /// <summary>
+        /// Names typed with semicolons, commas or spaces between them, as the semicolon-separated list the panel reads.
+        /// Blank means any name.
+        /// </summary>
+        private static string NormalizeAllowedHosts(string text)
+        {
+            var names = text.Split([';', ',', ' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return names.Length == 0 || names.Contains("*") ? "*" : string.Join(';', names.Distinct(StringComparer.OrdinalIgnoreCase));
+        }
 
         private static string NormalizeHost(string host)
         {
@@ -197,6 +209,17 @@ namespace IIGO.Config
             var host = endpoint.Host;
             if (host is not ("*" or "+") && !IPAddress.TryParse(host, out _) && Uri.CheckHostName(host) != UriHostNameType.Dns)
                 return $"\"{host}\" is not an address or host name. Use * to listen on every address.";
+
+            if (endpoint.AllowedHosts != "*")
+            {
+                foreach (var name in endpoint.AllowedHosts.Split(';'))
+                {
+                    // *.example.com covers every subdomain
+                    var plain = name.StartsWith("*.", StringComparison.Ordinal) ? name[2..] : name;
+                    if (!IPAddress.TryParse(plain.TrimStart('[').TrimEnd(']'), out _) && Uri.CheckHostName(plain) != UriHostNameType.Dns)
+                        return $"\"{name}\" is not a host name. List names like panel.example.com, without https:// or a port.";
+                }
+            }
 
             if (endpoint.Source == CertificateSource.Store)
             {

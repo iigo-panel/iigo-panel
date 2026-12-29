@@ -60,7 +60,7 @@ else
                 {
                     <button @onclick="@(() => Act(t => ScheduledTasks.SetEnabled(t, true), $"{task.Name} enabled.", "Enabled"))" class="btn btn-outline-secondary"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Enable</button>
                 }
-                @if (notEditableReason == null)
+                @if (isAdmin && notEditableReason == null)
                 {
                     <button @onclick="() => editor.ShowEditAsync(task)" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
                 }
@@ -77,7 +77,7 @@ else
         </div>
     }
 
-    @if (canEdit && notEditableReason != null)
+    @if (isAdmin && notEditableReason != null)
     {
         <div class="alert alert-info d-flex align-items-start gap-2">
             <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
@@ -232,7 +232,10 @@ else
     Microsoft.Win32.TaskScheduler.Task? task;
     string? notEditableReason;
     bool loaded;
+    // Run, end, enable, disable and delete
     bool canEdit;
+    // Change: a task runs any program as any account, so that needs the Administrator role
+    bool isAdmin;
 
     string? LastMessage;
     bool Success;
@@ -241,6 +244,7 @@ else
     {
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         canEdit = (await AuthorizationService.AuthorizeAsync(authState.User, Feature.EditScheduledTasks)).Succeeded;
+        isAdmin = authState.User.IsInRole("Administrator");
         LastMessage = null;
         Load();
     }

@@ -12,7 +12,7 @@
 
 <PageTitle>Reset authenticator key</PageTitle>
 
-<StatusMessage />
+<StatusMessage Message="@message" />
 <h2 class="h5 mb-3">Reset authenticator key</h2>
 <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
     <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
@@ -29,17 +29,40 @@
 <div>
     <form @formname="reset-authenticator" @onsubmit="OnSubmitAsync" method="post">
         <AntiforgeryToken />
+        @if (needsPassword)
+        {
+            <CurrentPasswordField />
+        }
         <button class="btn btn-danger" type="submit">Reset authenticator key</button>
     </form>
 </div>
 
 @code {
+    private ApplicationUser user = default!;
+    private bool needsPassword;
+    private string? message;
+
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
+    [SupplyParameterFromForm]
+    private string? CurrentPassword { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = await UserAccessor.GetRequiredUserAsync(HttpContext);
+        needsPassword = await PasswordConfirmation.IsNeededAsync(UserManager, user);
+    }
+
     private async Task OnSubmitAsync()
     {
-        var user = await UserAccessor.GetRequiredUserAsync(HttpContext);
+        if (!await PasswordConfirmation.CheckAsync(UserManager, user, CurrentPassword))
+        {
+            message = PasswordConfirmation.WrongPasswordMessage;
+            await Audit.RecordAsync(IIGO.Data.AuditCategory.Account, "Reset authenticator key", details: "Wrong password", succeeded: false);
+            return;
+        }
+
         await UserManager.SetTwoFactorEnabledAsync(user, false);
         await UserManager.ResetAuthenticatorKeyAsync(user);
         var userId = await UserManager.GetUserIdAsync(user);

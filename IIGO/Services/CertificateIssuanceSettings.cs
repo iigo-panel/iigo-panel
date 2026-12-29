@@ -11,6 +11,7 @@ namespace IIGO.Services
         public const string AccountEmail = "AcmeAccountEmail";
         public const string BaseUri = "AcmeBaseUri";
         public const string CustomArguments = "WacsCustomArguments";
+        public const string SecretArguments = "WacsSecretArguments";
 
         public const string LetsEncryptStaging = "https://acme-staging-v02.api.letsencrypt.org/directory";
         public const string LetsEncryptProduction = "https://acme-v02.api.letsencrypt.org/directory";
@@ -24,7 +25,9 @@ namespace IIGO.Services
             new(BaseUri, "ACME server", MonitorSettingType.Text, LetsEncryptStaging,
                 $"The certificate authority's directory URL, passed with --baseuri. The default is Let's Encrypt staging, whose certificates browsers don't trust. Use {LetsEncryptProduction} for real certificates. Leave it blank to use simple-acme's own setting."),
             new(CustomArguments, "Extra arguments", MonitorSettingType.Text, "",
-                "Added to the end of every wacs.exe command, e.g. --validation filesystem. Put values with spaces in double quotes. Shown to users as [extra arguments], so they can hold keys.")
+                "Added to the end of every wacs.exe command, e.g. --validation filesystem. Put values with spaces in double quotes. Anyone who can view settings can read these, and they are written to the audit log, so put keys and passwords in Secret arguments."),
+            new(SecretArguments, "Secret arguments", MonitorSettingType.Secret, "",
+                "Added after the extra arguments, e.g. --cloudflareapitoken with its value. Stored encrypted and never shown again, here or in a request's output.")
         ];
 
         /// <summary>

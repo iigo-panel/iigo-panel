@@ -20,7 +20,7 @@
 <PageHeader Title="Scheduled Tasks" Subtitle="Tasks in the root folder of Task Scheduler.">
     <Actions>
         <button @onclick="Load" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Reload</button>
-        @if (canEdit)
+        @if (isAdmin)
         {
             <button @onclick="() => editor.ShowAddAsync()" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Task</button>
         }
@@ -78,7 +78,7 @@ else
                                         {
                                             <button @onclick="() => RunTask(task)" class="btn btn-sm btn-outline-success" disabled="@(task.State == TaskState.Disabled)"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run</button>
                                         }
-                                        @if (task.Editable)
+                                        @if (isAdmin && task.Editable)
                                         {
                                             <button @onclick="() => EditTask(task)" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit</button>
                                         }
@@ -99,7 +99,10 @@ else
     private ScheduledTaskEditor editor = default!;
 
     List<TaskRow>? tasks;
+    // Run, end and delete
     bool canEdit;
+    // Add and change: a task runs any program as any account, so that needs the Administrator role
+    bool isAdmin;
 
     // A snapshot of each task, so rendering doesn't call into Task Scheduler for every cell
     record TaskRow(string Name, TaskState State, string TriggerText, DateTime LastRunTime, int LastResult, DateTime NextRunTime, bool Editable);
@@ -108,6 +111,7 @@ else
     {
         var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
         canEdit = (await AuthorizationService.AuthorizeAsync(authState.User, Feature.EditScheduledTasks)).Succeeded;
+        isAdmin = authState.User.IsInRole("Administrator");
         Load();
     }
 
@@ -171,6 +175,9 @@ else
 
     async Task EditTask(TaskRow row)
     {
+        if (!isAdmin)
+            return;
+
         var task = ScheduledTasks.GetTask(row.Name);
         if (task == null)
         {

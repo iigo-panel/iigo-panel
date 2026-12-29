@@ -6,7 +6,11 @@
 version: 2
 updates:
   - package-ecosystem: "nuget" # See documentation for possible values
-    directory: "/IIGO" # Location of package manifests
+    # Every project with its own packages: the panel, the shared core and the configuration program
+    directories:
+      - "/IIGO"
+      - "/IIGO.Core"
+      - "/IIGO.Config"
     schedule:
       interval: "weekly"
 

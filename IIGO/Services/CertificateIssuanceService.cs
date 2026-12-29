@@ -83,6 +83,14 @@ namespace IIGO.Services
             using (var scope = scopeFactory.CreateScope())
             {
                 settings = CertificateIssuanceSettings.Load(scope.ServiceProvider.GetRequiredService<ConfigurationService>());
+
+                // Stored encrypted. Decrypted only here, to hand to wacs.exe.
+                var storedSecret = settings[CertificateIssuanceSettings.SecretArguments];
+                var protector = scope.ServiceProvider.GetRequiredService<SecretProtector>();
+                if (protector.IsProtected(storedSecret))
+                    settings[CertificateIssuanceSettings.SecretArguments] = protector.Unprotect(storedSecret)
+                        ?? throw new InvalidOperationException("The secret arguments could not be decrypted. Enter them again in the Certificates settings on the Settings page.");
+
                 site = scope.ServiceProvider.GetRequiredService<IISService>().GetSite(siteId)
                     ?? throw new InvalidOperationException("The website was not found.");
             }
@@ -92,6 +100,9 @@ namespace IIGO.Services
             var wacsPath = settings[CertificateIssuanceSettings.WacsPath].Trim();
             var baseUri = settings[CertificateIssuanceSettings.BaseUri].Trim();
             var customArguments = CertificateIssuanceSettings.SplitArguments(settings[CertificateIssuanceSettings.CustomArguments]);
+            if (settings[CertificateIssuanceSettings.SecretArguments].Count(c => c == '"') % 2 != 0)
+                throw new InvalidOperationException("The secret arguments have an unclosed double quote. Enter them again in the Certificates settings on the Settings page.");
+            var secretArguments = CertificateIssuanceSettings.SplitArguments(settings[CertificateIssuanceSettings.SecretArguments]);
 
             // Only names that are on the site's bindings now, whatever the page sent
             var allowed = GetHostOptions(site).Where(x => x.Reason == null).Select(x => x.Host).ToHashSet();
@@ -134,9 +145,11 @@ namespace IIGO.Services
             if (verbose)
                 args.Add("--verbose");
             args.ForEach(startInfo.ArgumentList.Add);
-            // Set by administrators on the Settings page. Not shown in the output, since they can hold keys.
+            // Set by administrators on the Settings page. Neither kind is shown in the output: the secret ones hold
+            // keys, and the plain ones may still hold keys from before secret arguments existed.
             customArguments.ForEach(startInfo.ArgumentList.Add);
-            var commandLine = $"wacs.exe {string.Join(" ", args.Select(QuoteForDisplay))}{(customArguments.Count > 0 ? " [extra arguments]" : "")}";
+            secretArguments.ForEach(startInfo.ArgumentList.Add);
+            var commandLine = $"wacs.exe {string.Join(" ", args.Select(QuoteForDisplay))}{(customArguments.Count > 0 ? " [extra arguments]" : "")}{(secretArguments.Count > 0 ? " [secret arguments]" : "")}";
 
             IssuanceRun run;
             lock (sync)
@@ -144,7 +157,11 @@ namespace IIGO.Services
                 if (Current?.IsRunning == true)
                     throw new InvalidOperationException($"A certificate request for {Current.SiteName} is already running. Wait for it to finish.");
 
-                run = new IssuanceRun(site.Id, site.Name, selected, commonName, actor, commandLine);
+                run = new IssuanceRun(site.Id, site.Name, selected, commonName, actor, commandLine)
+                {
+                    // Option names such as --cloudflareapitoken aren't secret; their values are
+                    SecretValues = [.. secretArguments.Where(x => x.Length >= 4 && !x.StartsWith("--")).OrderByDescending(x => x.Length)]
+                };
                 Current = run;
                 recent.Add(run);
                 if (recent.Count > MaxRecentRuns)
@@ -237,7 +254,11 @@ namespace IIGO.Services
         {
             if (line == null)
                 return;
-            run.Append(AnsiEscapeRegex().Replace(line, ""), error);
+            line = AnsiEscapeRegex().Replace(line, "");
+            // simple-acme can repeat its arguments, mostly with --verbose
+            foreach (var secret in run.SecretValues)
+                line = line.Replace(secret, "[hidden]");
+            run.Append(line, error);
             Changed?.Invoke();
         }
 
@@ -281,6 +302,9 @@ namespace IIGO.Services
 
         // Lets API callers check on the request later
         public string Id { get; } = Guid.NewGuid().ToString("N");
+
+        /// <summary>Values from the secret arguments, hidden wherever they appear in the output</summary>
+        internal IReadOnlyList<string> SecretValues { get; init; } = [];
         public long SiteId { get; } = siteId;
         public string SiteName { get; } = siteName;
         public IReadOnlyList<string> Hosts { get; } = hosts;
