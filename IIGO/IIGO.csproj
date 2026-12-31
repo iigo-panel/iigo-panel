@@ -37,7 +37,7 @@
     <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="10.0.3">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371">
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.382">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="System.Management" Version="[10.0.16, 10.999.0)" />
@@ -47,7 +47,7 @@
     <PackageReference Include="TaskScheduler" Version="2.12.2" />
     <PackageReference Include="W3CParser" Version="1.1.0" />
     <PackageReference Include="WindowsFirewallHelper" Version="2.2.0.86" />
-    <PackageReference Include="NodaTime" Version="3.3.7" />
+    <PackageReference Include="NodaTime" Version="3.3.9" />
   </ItemGroup>
 
   <!-- Transitive dependencies that had vulnerabilities -->
@@ -56,11 +56,11 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="[10.0.16, 10.999.0)" />
     <PackageReference Include="Microsoft.Build" Version="18.13.1" />
-    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.26.0" />
     <PackageReference Include="NuGet.Protocol" Version="8.0.1" />
     <PackageReference Include="NuGet.Common" Version="8.0.1" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="[10.0.16, 10.999.0)" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
   </ItemGroup>
 
   <ItemGroup>

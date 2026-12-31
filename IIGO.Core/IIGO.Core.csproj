@@ -59,7 +59,7 @@
 
   <!-- Notification services -->
   <ItemGroup>
-    <PackageReference Include="MailKit" Version="5.1.1" />
+    <PackageReference Include="MailKit" Version="5.2.1" />
     <PackageReference Include="Postmark" Version="5.4.1" />
     <PackageReference Include="AWSSDK.SimpleEmail" Version="4.1.100.1" />
     <PackageReference Include="SendGrid" Version="9.29.3" />
@@ -72,9 +72,9 @@
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="[10.0.16, 10.999.0)" />
-    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.26.0" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="[10.0.16, 10.999.0)" />
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
   </ItemGroup>
 
 </Project>
