@@ -40,7 +40,7 @@
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.382">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="System.Management" Version="[10.0.16, 10.999.0)" />
+    <PackageReference Include="System.Management" Version="11.0.1" />
     <PackageReference Include="System.Diagnostics.PerformanceCounter" Version="[10.0.16, 10.999.0)" />
     <PackageReference Include="System.Security.Permissions" Version="[10.0.16, 10.999.0)" />
     <PackageReference Include="System.Text.Json" Version="[10.0.16, 10.999.0)" />
